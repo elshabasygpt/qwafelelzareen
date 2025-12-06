@@ -1,16 +1,258 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import { type Server } from "http";
 import { storage } from "./storage";
+import passport from "passport";
+import { Strategy as LocalStrategy } from "passport-local";
+import session from "express-session";
+import { insertBookingSchema, insertContactSchema, type User } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  // Configure session middleware
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET || "qawafil-alzaireen-secret-key-2025",
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      },
+    })
+  );
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Initialize passport
+  app.use(passport.initialize());
+  app.use(passport.session());
+
+  // Configure passport local strategy for admin authentication
+  passport.use(
+    new LocalStrategy(async (username, password, done) => {
+      try {
+        const user = await storage.getUserByUsername(username);
+        
+        if (!user) {
+          return done(null, false, { message: "اسم المستخدم أو كلمة المرور غير صحيحة" });
+        }
+
+        // In production, you should hash passwords using bcrypt
+        // For now, we're doing simple comparison
+        if (user.password !== password) {
+          return done(null, false, { message: "اسم المستخدم أو كلمة المرور غير صحيحة" });
+        }
+
+        return done(null, user);
+      } catch (error) {
+        return done(error);
+      }
+    })
+  );
+
+  // Serialize user for session
+  passport.serializeUser((user: any, done) => {
+    done(null, user.id);
+  });
+
+  // Deserialize user from session
+  passport.deserializeUser(async (id: string, done) => {
+    try {
+      const user = await storage.getUser(id);
+      done(null, user);
+    } catch (error) {
+      done(error);
+    }
+  });
+
+  // Middleware to check if user is authenticated
+  const isAuthenticated = (req: any, res: any, next: any) => {
+    if (req.isAuthenticated()) {
+      return next();
+    }
+    res.status(401).json({ message: "غير مصرح. يرجى تسجيل الدخول." });
+  };
+
+  // ============================================
+  // Public Routes
+  // ============================================
+
+  // GET /api/trips - List all trips
+  app.get("/api/trips", async (_req, res) => {
+    try {
+      const trips = await storage.getTrips();
+      res.json(trips);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الرحلات", error: error.message });
+    }
+  });
+
+  // GET /api/trips/:id - Get single trip
+  app.get("/api/trips/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الرحلة غير صالح" });
+      }
+
+      const trip = await storage.getTripById(id);
+      if (!trip) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+
+      res.json(trip);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الرحلة", error: error.message });
+    }
+  });
+
+  // POST /api/bookings - Create new booking
+  app.post("/api/bookings", async (req, res) => {
+    try {
+      // Validate request body using Zod schema
+      const validatedData = insertBookingSchema.parse(req.body);
+
+      // Check if trip exists
+      const trip = await storage.getTripById(validatedData.tripId);
+      if (!trip) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+
+      // Create the booking
+      const booking = await storage.createBooking(validatedData);
+      res.status(201).json(booking);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الحجز غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء الحجز", error: error.message });
+    }
+  });
+
+  // POST /api/contacts - Submit contact form
+  app.post("/api/contacts", async (req, res) => {
+    try {
+      // Validate request body using Zod schema
+      const validatedData = insertContactSchema.parse(req.body);
+
+      // Create the contact message
+      const contact = await storage.createContact(validatedData);
+      res.status(201).json(contact);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات النموذج غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إرسال الرسالة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Authentication Routes
+  // ============================================
+
+  // POST /api/auth/login - Admin login
+  app.post("/api/auth/login", (req, res, next) => {
+    passport.authenticate("local", (err: any, user: User | false, info: any) => {
+      if (err) {
+        return res.status(500).json({ message: "خطأ في تسجيل الدخول" });
+      }
+      
+      if (!user) {
+        return res.status(401).json({ message: info?.message || "اسم المستخدم أو كلمة المرور غير صحيحة" });
+      }
+
+      req.logIn(user, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "خطأ في تسجيل الدخول" });
+        }
+        
+        // Return user without password
+        const { password, ...userWithoutPassword } = user;
+        return res.json({ 
+          message: "تم تسجيل الدخول بنجاح",
+          user: userWithoutPassword 
+        });
+      });
+    })(req, res, next);
+  });
+
+  // POST /api/auth/logout - Admin logout
+  app.post("/api/auth/logout", (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ message: "خطأ في تسجيل الخروج" });
+      }
+      res.json({ message: "تم تسجيل الخروج بنجاح" });
+    });
+  });
+
+  // GET /api/auth/me - Get current user
+  app.get("/api/auth/me", (req, res) => {
+    if (req.isAuthenticated()) {
+      const user = req.user as User;
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } else {
+      res.status(401).json({ message: "غير مصرح" });
+    }
+  });
+
+  // ============================================
+  // Protected Admin Routes
+  // ============================================
+
+  // GET /api/admin/bookings - List all bookings (admin only)
+  app.get("/api/admin/bookings", isAuthenticated, async (_req, res) => {
+    try {
+      const bookings = await storage.getBookings();
+      res.json(bookings);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الحجوزات", error: error.message });
+    }
+  });
+
+  // PATCH /api/admin/bookings/:id - Update booking status (admin only)
+  app.patch("/api/admin/bookings/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الحجز غير صالح" });
+      }
+
+      const { status } = req.body;
+      if (!status || !['pending', 'confirmed', 'cancelled'].includes(status)) {
+        return res.status(400).json({ 
+          message: "الحالة غير صالحة. يجب أن تكون: pending, confirmed, أو cancelled" 
+        });
+      }
+
+      const booking = await storage.updateBookingStatus(id, status);
+      if (!booking) {
+        return res.status(404).json({ message: "الحجز غير موجود" });
+      }
+
+      res.json(booking);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الحجز", error: error.message });
+    }
+  });
+
+  // GET /api/admin/contacts - List all contact messages (admin only)
+  app.get("/api/admin/contacts", isAuthenticated, async (_req, res) => {
+    try {
+      const contacts = await storage.getContacts();
+      res.json(contacts);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الرسائل", error: error.message });
+    }
+  });
 
   return httpServer;
 }
