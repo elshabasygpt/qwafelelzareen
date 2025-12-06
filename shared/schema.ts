@@ -12,7 +12,8 @@ export const users = pgTable("users", {
 export const trips = pgTable("trips", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   title: text("title").notNull(),
-  date: text("date").notNull(),
+  departureDate: text("departure_date").notNull(),
+  returnDate: text("return_date").notNull(),
   departureCity: text("departure_city").notNull(),
   hotelName: text("hotel_name").notNull(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
@@ -22,6 +23,13 @@ export const trips = pgTable("trips", {
   gatheringLocationUrl: text("gathering_location_url"),
   hotelLocationUrl: text("hotel_location_url"),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const tripFeatures = pgTable("trip_features", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  tripId: integer("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  icon: text("icon"),
 });
 
 export const bookings = pgTable("bookings", {
@@ -66,6 +74,10 @@ export const insertContactSchema = createInsertSchema(contacts).omit({
   createdAt: true,
 });
 
+export const insertTripFeatureSchema = createInsertSchema(tripFeatures).omit({
+  id: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -77,3 +89,6 @@ export type InsertBooking = z.infer<typeof insertBookingSchema>;
 
 export type Contact = typeof contacts.$inferSelect;
 export type InsertContact = z.infer<typeof insertContactSchema>;
+
+export type TripFeature = typeof tripFeatures.$inferSelect;
+export type InsertTripFeature = z.infer<typeof insertTripFeatureSchema>;
