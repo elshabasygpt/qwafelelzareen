@@ -13,6 +13,14 @@ import hotelRest from "@assets/stock_images/hotel_restaurant_buf_91e4b742.jpg";
 import kaabaView from "@assets/stock_images/kaaba_view_from_hote_7f1352d9.jpg";
 import madinahHotel from "@assets/stock_images/madinah_hotel_exteri_04957d8d.jpg";
 
+// Gallery Images
+import pilgrimsGroup from "@assets/stock_images/group_of_pilgrims_in_6553b1b6.jpg";
+import busPassengers from "@assets/stock_images/bus_trip_passengers__d1916b8e.jpg";
+import makkahTower from "@assets/stock_images/makkah_clock_tower_l_1ef03e54.jpg";
+import madinahCourtyard from "@assets/stock_images/madinah_mosque_court_02488c36.jpg";
+import zamzamWater from "@assets/stock_images/pilgrims_drinking_za_67376b88.jpg";
+import saudiFood from "@assets/stock_images/saudi_traditional_fo_3887515d.jpg";
+
 export type FleetItem = {
   id: number;
   name: string;
@@ -251,5 +259,66 @@ export const HOTELS_DATA = [
     images: [hotelRest, madinahHotel, hotelLobby, hotelRoom],
     mainImage: hotelRest,
     location: "المنطقة المركزية الشمالية، المدينة المنورة"
+  }
+];
+
+export const GALLERY_DATA = [
+  {
+    id: 1,
+    type: 'image',
+    title: "مجموعة من المعتمرين في ساحة الحرم",
+    date: "2024-12-01",
+    url: pilgrimsGroup,
+    tripName: "رحلة الخير 5"
+  },
+  {
+    id: 2,
+    type: 'image',
+    title: "إفطار جماعي في الطريق",
+    date: "2024-11-20",
+    url: saudiFood,
+    tripName: "رحلة الوفاء"
+  },
+  {
+    id: 3,
+    type: 'image',
+    title: "أجواء إيمانية في المسجد النبوي",
+    date: "2024-11-15",
+    url: madinahCourtyard,
+    tripName: "رحلة المدينة المنورة"
+  },
+  {
+    id: 4,
+    type: 'image',
+    title: "برج الساعة وقت الغروب",
+    date: "2024-11-10",
+    url: makkahTower,
+    tripName: "رحلة العمرة المميزة"
+  },
+  {
+    id: 5,
+    type: 'image',
+    title: "ضيوف الرحمن يشربون ماء زمزم",
+    date: "2024-10-25",
+    url: zamzamWater,
+    tripName: "رحلة الهدى"
+  },
+  {
+    id: 6,
+    type: 'video',
+    title: "جولة في الباص VIP",
+    date: "2024-10-15",
+    url: "https://www.youtube.com/embed/LXb3EKWsInQ",
+    thumbnail: busPassengers,
+    tripName: "رحلة النخبة"
+  },
+  {
+    id: 7,
+    type: 'video',
+    title: "مشاهد من رحلتنا الأخيرة",
+    date: "2024-09-30",
+    url: "https://www.youtube.com/embed/LXb3EKWsInQ",
+    thumbnail: tourBusImage,
+    tripName: "رحلة الصيف"
   }
 ];

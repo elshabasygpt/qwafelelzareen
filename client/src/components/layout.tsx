@@ -13,6 +13,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/trips", label: "رحلاتنا" },
     { href: "/fleet", label: "أسطولنا" },
     { href: "/hotels", label: "فنادقنا" },
+    { href: "/gallery", label: "المعرض" },
     { href: "/admin/login", label: "دخول الإدارة" },
   ];
 

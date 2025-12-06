@@ -8,6 +8,7 @@ import Home from "@/pages/home";
 import Trips from "@/pages/trips";
 import Hotels from "@/pages/hotels";
 import Fleet from "@/pages/fleet";
+import Gallery from "@/pages/gallery";
 import Booking from "@/pages/booking";
 import AdminLogin from "@/pages/admin/login";
 import AdminDashboard from "@/pages/admin/dashboard";
@@ -19,6 +20,7 @@ function Router() {
       <Route path="/trips" component={Trips} />
       <Route path="/hotels" component={Hotels} />
       <Route path="/fleet" component={Fleet} />
+      <Route path="/gallery" component={Gallery} />
       <Route path="/booking" component={Booking} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/admin/dashboard" component={AdminDashboard} />
