@@ -1,6 +1,9 @@
 import busImage from "@assets/stock_images/modern_luxury_coach__6d901f40.jpg";
 import interiorImage from "@assets/stock_images/luxury_bus_interior__0811c31a.jpg";
 import tourBusImage from "@assets/stock_images/modern_tourist_bus_c_66ef9f4f.jpg";
+import logoGov from "@assets/stock_images/ministry_of_hajj_and_8bc5c061.jpg";
+import logoCharity from "@assets/stock_images/islamic_charity_foun_1daa8e6d.jpg";
+import logoCorp from "@assets/stock_images/corporate_business_p_0fa430da.jpg";
 
 export type FleetItem = {
   id: number;
@@ -148,11 +151,46 @@ export const TESTIMONIALS = [
 ];
 
 export const PARTNERS = [
-  { name: "وزارة الحج والعمرة", type: "success" },
-  { name: "النقابة العامة للسيارات", type: "success" },
-  { name: "فنادق فيرمونت", type: "success" },
-  { name: "جمعية البر الخيرية", type: "charity" },
-  { name: "مؤسسة تكافل", type: "charity" },
-  { name: "أوقاف الراجحي", type: "supporter" },
-  { name: "مؤسسة السبيعي الخيرية", type: "supporter" }
+  { 
+    name: "وزارة الحج والعمرة", 
+    type: "success",
+    image: logoGov,
+    description: "الجهة الرسمية المنظمة والمشرفة على خدمات الحج والعمرة، نعمل تحت مظلتهم لضمان الامتثال لأعلى المعايير."
+  },
+  { 
+    name: "النقابة العامة للسيارات", 
+    type: "success",
+    image: logoCorp,
+    description: "شريكنا الاستراتيجي في تنظيم النقل وضمان سلامة وجودة المركبات المستخدمة لنقل ضيوف الرحمن."
+  },
+  { 
+    name: "فنادق فيرمونت", 
+    type: "success",
+    image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80",
+    description: "شريك الضيافة الفاخرة، نقدم من خلالهم إقامة متميزة تليق بعملائنا الكرام بجوار الحرم."
+  },
+  { 
+    name: "جمعية البر الخيرية", 
+    type: "charity",
+    image: logoCharity,
+    description: "نتعاون مع الجمعية في تسيير رحلات عمرة مجانية وميسرة للأسر المتعففة وكبار السن."
+  },
+  { 
+    name: "مؤسسة تكافل", 
+    type: "charity",
+    image: logoCharity,
+    description: "شراكة مجتمعية تهدف لدعم الأيتام وتمكينهم من أداء مناسك العمرة بيسر وسهولة."
+  },
+  { 
+    name: "أوقاف الراجحي", 
+    type: "supporter",
+    image: logoCorp,
+    description: "أحد أبرز الداعمين لمشاريعنا الخيرية وحملات العمرة المجانية التي نطلقها سنوياً."
+  },
+  { 
+    name: "مؤسسة السبيعي الخيرية", 
+    type: "supporter",
+    image: logoCharity,
+    description: "دعم سخي ومستمر لتطوير خدماتنا الموجهة لذوي الاحتياجات الخاصة من المعتمرين."
+  }
 ];
