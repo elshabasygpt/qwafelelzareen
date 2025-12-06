@@ -1,0 +1,251 @@
+import Layout from "@/components/layout";
+import { TRIPS } from "@/lib/mock-data";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useLocation, useSearch } from "wouter";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useToast } from "@/hooks/use-toast";
+import { Calendar, MapPin, Hotel, CheckCircle2 } from "lucide-react";
+import { useState } from "react";
+import { Separator } from "@/components/ui/separator";
+
+const bookingSchema = z.object({
+  fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
+  nationalId: z.string().length(10, "رقم الهوية يجب أن يكون 10 أرقام"),
+  phone: z.string().regex(/^05\d{8}$/, "رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام"),
+  passengers: z.coerce.number().min(1, "يجب اختيار راكب واحد على الأقل").max(10, "الحد الأقصى 10 ركاب"),
+});
+
+type BookingFormValues = z.infer<typeof bookingSchema>;
+
+export default function Booking() {
+  const [location, setLocation] = useLocation();
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const tripId = Number(params.get("tripId"));
+  const { toast } = useToast();
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [bookingData, setBookingData] = useState<BookingFormValues | null>(null);
+
+  const trip = TRIPS.find(t => t.id === tripId);
+
+  const form = useForm<BookingFormValues>({
+    resolver: zodResolver(bookingSchema),
+    defaultValues: {
+      passengers: 1
+    }
+  });
+
+  if (!trip) {
+    return (
+      <Layout>
+        <div className="container mx-auto px-4 py-20 text-center">
+          <h2 className="text-2xl font-bold mb-4">الرحلة غير موجودة</h2>
+          <Button onClick={() => setLocation("/trips")}>العودة للرحلات</Button>
+        </div>
+      </Layout>
+    );
+  }
+
+  const onSubmit = (data: BookingFormValues) => {
+    // Mock API call
+    console.log("Booking submitted:", { tripId, ...data });
+    setBookingData(data);
+    setIsSuccess(true);
+    window.scrollTo(0, 0);
+  };
+
+  if (isSuccess && bookingData) {
+    return (
+      <Layout>
+        <div className="min-h-screen bg-muted/30 py-12 flex items-center justify-center">
+          <Card className="w-full max-w-lg border-none shadow-xl">
+            <CardHeader className="text-center">
+              <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
+              <CardTitle className="text-2xl font-serif text-green-700">تم الحجز بنجاح!</CardTitle>
+              <CardDescription>شكراً لك، تم استلام طلب حجزك بنجاح</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="bg-muted/50 p-4 rounded-lg space-y-3">
+                <h4 className="font-bold text-primary mb-2 border-b pb-2">تفاصيل الرحلة</h4>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">الرحلة:</span>
+                  <span className="font-medium">{trip.title}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">التاريخ:</span>
+                  <span className="font-medium">{trip.date}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">الفندق:</span>
+                  <span className="font-medium">{trip.hotel_name}</span>
+                </div>
+              </div>
+
+              <div className="bg-muted/50 p-4 rounded-lg space-y-3">
+                <h4 className="font-bold text-primary mb-2 border-b pb-2">معلومات الحاجز</h4>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">الاسم:</span>
+                  <span className="font-medium">{bookingData.fullName}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">رقم الجوال:</span>
+                  <span className="font-medium">{bookingData.phone}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">عدد الركاب:</span>
+                  <span className="font-medium">{bookingData.passengers}</span>
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center pt-4 border-t">
+                <span className="text-lg font-bold">الإجمالي:</span>
+                <span className="text-2xl font-bold text-secondary">{trip.price * bookingData.passengers} ر.س</span>
+              </div>
+
+              <Button className="w-full" onClick={() => setLocation("/")}>العودة للرئيسية</Button>
+            </CardContent>
+          </Card>
+        </div>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="min-h-screen bg-muted/30 py-12">
+        <div className="container mx-auto px-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Trip Summary Side */}
+            <div className="lg:col-span-1">
+              <Card className="sticky top-24 border-none shadow-lg">
+                <CardHeader className="bg-primary text-primary-foreground rounded-t-lg">
+                  <CardTitle className="font-serif text-xl">ملخص الرحلة</CardTitle>
+                </CardHeader>
+                <div className="h-48 overflow-hidden">
+                  <img src={trip.image} alt={trip.title} className="w-full h-full object-cover" />
+                </div>
+                <CardContent className="space-y-4 pt-6">
+                  <h3 className="font-bold text-lg text-primary">{trip.title}</h3>
+                  
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                      <Calendar className="w-4 h-4 text-secondary" />
+                      <span>{trip.date}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                      <MapPin className="w-4 h-4 text-secondary" />
+                      <span>من: {trip.departure_city}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                      <Hotel className="w-4 h-4 text-secondary" />
+                      <span>{trip.hotel_name}</span>
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div className="flex justify-between items-center">
+                    <span className="font-medium">سعر التذكرة</span>
+                    <span className="font-bold text-xl text-primary">{trip.price} ر.س</span>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Booking Form */}
+            <div className="lg:col-span-2">
+              <Card className="border-none shadow-lg">
+                <CardHeader>
+                  <CardTitle className="font-serif text-2xl text-primary">إتمام الحجز</CardTitle>
+                  <CardDescription>يرجى تعبئة البيانات التالية لإتمام عملية الحجز</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <FormField
+                          control={form.control}
+                          name="fullName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>الاسم الرباعي</FormLabel>
+                              <FormControl>
+                                <Input placeholder="الاسم كما في الهوية" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        <FormField
+                          control={form.control}
+                          name="nationalId"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>رقم الهوية / الإقامة</FormLabel>
+                              <FormControl>
+                                <Input placeholder="10xxxxxxxxx" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="phone"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>رقم الجوال</FormLabel>
+                              <FormControl>
+                                <Input placeholder="05xxxxxxxx" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="passengers"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>عدد الركاب</FormLabel>
+                              <FormControl>
+                                <Input type="number" min="1" max="10" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <div className="bg-primary/5 p-4 rounded-lg flex justify-between items-center mt-6">
+                        <span className="text-lg font-bold">المبلغ الإجمالي المتوقع:</span>
+                        <span className="text-3xl font-bold text-secondary">
+                          {(form.watch("passengers") || 1) * trip.price} ر.س
+                        </span>
+                      </div>
+
+                      <Button type="submit" size="lg" className="w-full bg-primary hover:bg-primary/90 text-lg py-6">
+                        تأكيد الحجز
+                      </Button>
+                    </form>
+                  </Form>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+}
