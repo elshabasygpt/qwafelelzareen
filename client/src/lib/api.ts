@@ -41,6 +41,56 @@ export const api = {
       if (!res.ok) throw new Error('Failed to fetch trip');
       return res.json();
     },
+    create: async (data: {
+      title: string;
+      date: string;
+      departureCity: string;
+      hotelName: string;
+      price: string;
+      capacity: number;
+      image: string;
+    }) => {
+      const res = await fetch('/api/admin/trips', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create trip');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{
+      title: string;
+      date: string;
+      departureCity: string;
+      hotelName: string;
+      price: string;
+      capacity: number;
+      image: string;
+    }>) => {
+      const res = await fetch(`/api/admin/trips/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update trip');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/trips/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete trip');
+      }
+      return res.json();
+    },
   },
   
   bookings: {
@@ -76,6 +126,16 @@ export const api = {
       if (!res.ok) throw new Error('Failed to update booking status');
       return res.json();
     },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/bookings/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete booking');
+      }
+      return res.json();
+    },
   },
   
   contacts: {
@@ -94,6 +154,21 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to send contact message');
+      }
+      return res.json();
+    },
+    getAll: async (): Promise<Contact[]> => {
+      const res = await fetch('/api/admin/contacts');
+      if (!res.ok) throw new Error('Failed to fetch contacts');
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/contacts/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete contact');
       }
       return res.json();
     },

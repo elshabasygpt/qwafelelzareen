@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, type User } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -251,6 +251,109 @@ export async function registerRoutes(
       res.json(contacts);
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في جلب الرسائل", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/contacts/:id - Delete contact message (admin only)
+  app.delete("/api/admin/contacts/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الرسالة غير صالح" });
+      }
+
+      const deleted = await storage.deleteContact(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الرسالة غير موجودة" });
+      }
+      res.json({ message: "تم حذف الرسالة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الرسالة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Admin Trips Management Routes
+  // ============================================
+
+  // POST /api/admin/trips - Create new trip (admin only)
+  app.post("/api/admin/trips", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertTripSchema.parse(req.body);
+      const trip = await storage.createTrip(validatedData);
+      res.status(201).json(trip);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الرحلة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء الرحلة", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/trips/:id - Update trip (admin only)
+  app.put("/api/admin/trips/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الرحلة غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.title !== undefined) updateData.title = req.body.title;
+      if (req.body.date !== undefined) updateData.date = req.body.date;
+      if (req.body.departureCity !== undefined) updateData.departureCity = req.body.departureCity;
+      if (req.body.hotelName !== undefined) updateData.hotelName = req.body.hotelName;
+      if (req.body.price !== undefined) updateData.price = String(req.body.price);
+      if (req.body.capacity !== undefined) updateData.capacity = Number(req.body.capacity);
+      if (req.body.image !== undefined) updateData.image = req.body.image;
+
+      const trip = await storage.updateTrip(id, updateData);
+      if (!trip) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+
+      res.json(trip);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الرحلة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/trips/:id - Delete trip (admin only)
+  app.delete("/api/admin/trips/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الرحلة غير صالح" });
+      }
+
+      const deleted = await storage.deleteTrip(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+      res.json({ message: "تم حذف الرحلة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الرحلة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/bookings/:id - Delete booking (admin only)
+  app.delete("/api/admin/bookings/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الحجز غير صالح" });
+      }
+
+      const deleted = await storage.deleteBooking(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الحجز غير موجود" });
+      }
+      res.json({ message: "تم حذف الحجز بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الحجز", error: error.message });
     }
   });
 

@@ -10,15 +10,19 @@ export interface IStorage {
   getTrips(): Promise<Trip[]>;
   getTripById(id: number): Promise<Trip | undefined>;
   createTrip(trip: InsertTrip): Promise<Trip>;
+  updateTrip(id: number, trip: Partial<InsertTrip>): Promise<Trip | undefined>;
+  deleteTrip(id: number): Promise<boolean>;
   
   getBookings(): Promise<Booking[]>;
   getBookingById(id: number): Promise<Booking | undefined>;
   getBookingsByTripId(tripId: number): Promise<Booking[]>;
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBookingStatus(id: number, status: string): Promise<Booking | undefined>;
+  deleteBooking(id: number): Promise<boolean>;
   
   getContacts(): Promise<Contact[]>;
   createContact(contact: InsertContact): Promise<Contact>;
+  deleteContact(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -57,6 +61,22 @@ export class DatabaseStorage implements IStorage {
     return trip;
   }
 
+  async updateTrip(id: number, updateData: Partial<InsertTrip>): Promise<Trip | undefined> {
+    const [trip] = await db
+      .update(trips)
+      .set(updateData)
+      .where(eq(trips.id, id))
+      .returning();
+    return trip || undefined;
+  }
+
+  async deleteTrip(id: number): Promise<boolean> {
+    const existing = await this.getTripById(id);
+    if (!existing) return false;
+    await db.delete(trips).where(eq(trips.id, id));
+    return true;
+  }
+
   async getBookings(): Promise<Booking[]> {
     return await db.select().from(bookings).orderBy(desc(bookings.createdAt));
   }
@@ -87,6 +107,13 @@ export class DatabaseStorage implements IStorage {
     return booking || undefined;
   }
 
+  async deleteBooking(id: number): Promise<boolean> {
+    const existing = await this.getBookingById(id);
+    if (!existing) return false;
+    await db.delete(bookings).where(eq(bookings.id, id));
+    return true;
+  }
+
   async getContacts(): Promise<Contact[]> {
     return await db.select().from(contacts).orderBy(desc(contacts.createdAt));
   }
@@ -97,6 +124,13 @@ export class DatabaseStorage implements IStorage {
       .values(insertContact)
       .returning();
     return contact;
+  }
+
+  async deleteContact(id: number): Promise<boolean> {
+    const [existing] = await db.select().from(contacts).where(eq(contacts.id, id));
+    if (!existing) return false;
+    await db.delete(contacts).where(eq(contacts.id, id));
+    return true;
   }
 }
 
