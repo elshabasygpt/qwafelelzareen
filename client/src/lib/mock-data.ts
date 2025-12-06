@@ -1,3 +1,45 @@
+import busImage from "@assets/stock_images/modern_luxury_coach__6d901f40.jpg";
+import interiorImage from "@assets/stock_images/luxury_bus_interior__0811c31a.jpg";
+import tourBusImage from "@assets/stock_images/modern_tourist_bus_c_66ef9f4f.jpg";
+
+export type FleetItem = {
+  id: number;
+  name: string;
+  type: 'company' | 'private';
+  description: string;
+  features: string[];
+  image: string;
+  videoUrl?: string;
+};
+
+export const FLEET_DATA: FleetItem[] = [
+  {
+    id: 1,
+    name: "شركة النقل الجماعي الحديث",
+    type: 'company',
+    description: "أسطول متكامل من حافلات مرسيدس وترافيجو الحديثة موديل 2025، مجهزة بأعلى معايير السلامة والراحة.",
+    features: ["مقاعد جلدية فاخرة", "شاشات ترفيه فردية", "واي فاي مجاني", "دورة مياه", "بوفيه مفتوح"],
+    image: tourBusImage,
+    videoUrl: "https://www.youtube.com/embed/LXb3EKWsInQ" // Example generic bus video
+  },
+  {
+    id: 2,
+    name: "حافلات VIP الخاصة",
+    type: 'private',
+    description: "حافلات خاصة للمجموعات والعائلات توفر خصوصية تامة وخدمات فندقية 5 نجوم أثناء التنقل.",
+    features: ["خصوصية تامة", "مقاعد مساج", "شاشات 4K", "ثلاجة ومشروبات", "مضيف خاص"],
+    image: interiorImage,
+    videoUrl: "https://www.youtube.com/embed/LXb3EKWsInQ"
+  },
+  {
+    id: 3,
+    name: "أسطول القوافل الذهبية",
+    type: 'company',
+    description: "شريكنا الاستراتيجي في النقل، يوفر حافلات بسعة 50 راكب مع مساحات واسعة للأمتعة.",
+    features: ["تكييف مركزي متطور", "نظام تتبع GPS", "سائقين محترفين", "تأمين شامل للركاب"],
+    image: busImage,
+  }
+];
 
 export type Trip = {
   id: number;
