@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -358,7 +358,8 @@ export async function registerRoutes(
 
       const updateData: any = {};
       if (req.body.title !== undefined) updateData.title = req.body.title;
-      if (req.body.date !== undefined) updateData.date = req.body.date;
+      if (req.body.departureDate !== undefined) updateData.departureDate = req.body.departureDate;
+      if (req.body.returnDate !== undefined) updateData.returnDate = req.body.returnDate;
       if (req.body.departureCity !== undefined) updateData.departureCity = req.body.departureCity;
       if (req.body.hotelName !== undefined) updateData.hotelName = req.body.hotelName;
       if (req.body.price !== undefined) updateData.price = String(req.body.price);
@@ -412,6 +413,75 @@ export async function registerRoutes(
       res.json({ message: "تم حذف الحجز بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف الحجز", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Trip Features Routes
+  // ============================================
+
+  // GET /api/trips/:id/features - Get trip features (public)
+  app.get("/api/trips/:id/features", async (req, res) => {
+    try {
+      const tripId = parseInt(req.params.id);
+      if (isNaN(tripId)) {
+        return res.status(400).json({ message: "معرف الرحلة غير صالح" });
+      }
+
+      const features = await storage.getTripFeatures(tripId);
+      res.json(features);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب مميزات الرحلة", error: error.message });
+    }
+  });
+
+  // POST /api/admin/trips/:id/features - Add feature to trip (admin only)
+  app.post("/api/admin/trips/:id/features", isAuthenticated, async (req, res) => {
+    try {
+      const tripId = parseInt(req.params.id);
+      if (isNaN(tripId)) {
+        return res.status(400).json({ message: "معرف الرحلة غير صالح" });
+      }
+
+      const trip = await storage.getTripById(tripId);
+      if (!trip) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+
+      const validatedData = insertTripFeatureSchema.parse({
+        tripId,
+        name: req.body.name,
+        icon: req.body.icon || null,
+      });
+
+      const feature = await storage.createTripFeature(validatedData);
+      res.status(201).json(feature);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الميزة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إضافة الميزة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/trip-features/:id - Delete trip feature (admin only)
+  app.delete("/api/admin/trip-features/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الميزة غير صالح" });
+      }
+
+      const deleted = await storage.deleteTripFeature(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الميزة غير موجودة" });
+      }
+      res.json({ message: "تم حذف الميزة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الميزة", error: error.message });
     }
   });
 

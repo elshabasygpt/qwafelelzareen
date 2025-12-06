@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, users, trips, bookings, contacts } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, users, trips, bookings, contacts, tripFeatures } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -12,6 +12,10 @@ export interface IStorage {
   createTrip(trip: InsertTrip): Promise<Trip>;
   updateTrip(id: number, trip: Partial<InsertTrip>): Promise<Trip | undefined>;
   deleteTrip(id: number): Promise<boolean>;
+  
+  getTripFeatures(tripId: number): Promise<TripFeature[]>;
+  createTripFeature(feature: InsertTripFeature): Promise<TripFeature>;
+  deleteTripFeature(id: number): Promise<boolean>;
   
   getBookings(): Promise<Booking[]>;
   getBookingById(id: number): Promise<Booking | undefined>;
@@ -45,7 +49,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTrips(): Promise<Trip[]> {
-    return await db.select().from(trips).orderBy(desc(trips.date));
+    return await db.select().from(trips).orderBy(desc(trips.departureDate));
   }
 
   async getTripById(id: number): Promise<Trip | undefined> {
@@ -74,6 +78,25 @@ export class DatabaseStorage implements IStorage {
     const existing = await this.getTripById(id);
     if (!existing) return false;
     await db.delete(trips).where(eq(trips.id, id));
+    return true;
+  }
+
+  async getTripFeatures(tripId: number): Promise<TripFeature[]> {
+    return await db.select().from(tripFeatures).where(eq(tripFeatures.tripId, tripId));
+  }
+
+  async createTripFeature(insertFeature: InsertTripFeature): Promise<TripFeature> {
+    const [feature] = await db
+      .insert(tripFeatures)
+      .values(insertFeature)
+      .returning();
+    return feature;
+  }
+
+  async deleteTripFeature(id: number): Promise<boolean> {
+    const [existing] = await db.select().from(tripFeatures).where(eq(tripFeatures.id, id));
+    if (!existing) return false;
+    await db.delete(tripFeatures).where(eq(tripFeatures.id, id));
     return true;
   }
 

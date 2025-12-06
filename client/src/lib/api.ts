@@ -1,7 +1,8 @@
 type Trip = {
   id: number;
   title: string;
-  date: string;
+  departureDate: string;
+  returnDate: string;
   departureCity: string;
   hotelName: string;
   price: string;
@@ -10,6 +11,13 @@ type Trip = {
   daysCount: number;
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
+};
+
+type TripFeature = {
+  id: number;
+  tripId: number;
+  name: string;
+  icon: string | null;
 };
 
 type Booking = {
@@ -60,7 +68,8 @@ export const api = {
     },
     create: async (data: {
       title: string;
-      date: string;
+      departureDate: string;
+      returnDate: string;
       departureCity: string;
       hotelName: string;
       price: string;
@@ -83,7 +92,8 @@ export const api = {
     },
     update: async (id: number, data: Partial<{
       title: string;
-      date: string;
+      departureDate: string;
+      returnDate: string;
       departureCity: string;
       hotelName: string;
       price: string;
@@ -111,6 +121,36 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete trip');
+      }
+      return res.json();
+    },
+  },
+  
+  tripFeatures: {
+    getByTripId: async (tripId: number): Promise<TripFeature[]> => {
+      const res = await fetch(`/api/trips/${tripId}/features`);
+      if (!res.ok) throw new Error('Failed to fetch trip features');
+      return res.json();
+    },
+    create: async (tripId: number, data: { name: string; icon?: string }) => {
+      const res = await fetch(`/api/admin/trips/${tripId}/features`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create trip feature');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/trip-features/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete trip feature');
       }
       return res.json();
     },

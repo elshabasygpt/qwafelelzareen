@@ -10,14 +10,15 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock } from "lucide-react";
+import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 type Trip = {
   id: number;
   title: string;
-  date: string;
+  departureDate: string;
+  returnDate: string;
   departureCity: string;
   hotelName: string;
   price: string;
@@ -28,6 +29,13 @@ type Trip = {
   hotelLocationUrl: string | null;
 };
 
+type TripFeature = {
+  id: number;
+  tripId: number;
+  name: string;
+  icon: string | null;
+};
+
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -35,7 +43,8 @@ export default function AdminDashboard() {
   
   const [tripForm, setTripForm] = useState({
     title: "",
-    date: "",
+    departureDate: "",
+    returnDate: "",
     departureCity: "",
     hotelName: "",
     price: "",
@@ -49,6 +58,10 @@ export default function AdminDashboard() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<{ type: string; id: number } | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingEditImage, setUploadingEditImage] = useState(false);
+  const [managingFeaturesTrip, setManagingFeaturesTrip] = useState<Trip | null>(null);
+  const [featureName, setFeatureName] = useState("");
+  const [featureIcon, setFeatureIcon] = useState("");
+  const [uploadingFeatureIcon, setUploadingFeatureIcon] = useState(false);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
@@ -63,6 +76,12 @@ export default function AdminDashboard() {
   const { data: contacts, isLoading: contactsLoading } = useQuery({
     queryKey: ['admin-contacts'],
     queryFn: api.contacts.getAll,
+  });
+
+  const { data: tripFeatures, isLoading: featuresLoading } = useQuery({
+    queryKey: ['trip-features', managingFeaturesTrip?.id],
+    queryFn: () => managingFeaturesTrip ? api.tripFeatures.getByTripId(managingFeaturesTrip.id) : Promise.resolve([]),
+    enabled: !!managingFeaturesTrip,
   });
 
   const updateStatusMutation = useMutation({
@@ -89,7 +108,7 @@ export default function AdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['trips'] });
       toast({ title: "تمت إضافة الرحلة بنجاح" });
-      setTripForm({ title: "", date: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "" });
+      setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "" });
     },
     onError: (error: Error) => {
       toast({ title: "خطأ في إضافة الرحلة", description: error.message, variant: "destructive" });
@@ -123,6 +142,36 @@ export default function AdminDashboard() {
         setUploadingImage(false);
       }
     }
+  };
+
+  const handleFeatureIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setUploadingFeatureIcon(true);
+    try {
+      const result = await api.upload(file);
+      setFeatureIcon(result.url);
+      toast({ title: "تم رفع الأيقونة بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الأيقونة", description: error.message, variant: "destructive" });
+    } finally {
+      setUploadingFeatureIcon(false);
+    }
+  };
+
+  const handleAddFeature = () => {
+    if (!managingFeaturesTrip || !featureName.trim()) {
+      toast({ title: "يرجى إدخال اسم الميزة", variant: "destructive" });
+      return;
+    }
+    createFeatureMutation.mutate({
+      tripId: managingFeaturesTrip.id,
+      data: {
+        name: featureName.trim(),
+        icon: featureIcon || undefined,
+      },
+    });
   };
 
   const updateTripMutation = useMutation({
@@ -173,6 +222,31 @@ export default function AdminDashboard() {
     },
   });
 
+  const createFeatureMutation = useMutation({
+    mutationFn: ({ tripId, data }: { tripId: number; data: { name: string; icon?: string } }) =>
+      api.tripFeatures.create(tripId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trip-features'] });
+      toast({ title: "تمت إضافة الميزة بنجاح" });
+      setFeatureName("");
+      setFeatureIcon("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة الميزة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteFeatureMutation = useMutation({
+    mutationFn: api.tripFeatures.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trip-features'] });
+      toast({ title: "تم حذف الميزة بنجاح" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف الميزة", description: error.message, variant: "destructive" });
+    },
+  });
+
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => {
@@ -203,13 +277,14 @@ export default function AdminDashboard() {
   };
 
   const handleCreateTrip = () => {
-    if (!tripForm.title || !tripForm.date || !tripForm.departureCity || !tripForm.hotelName || !tripForm.price || !tripForm.capacity || !tripForm.daysCount) {
+    if (!tripForm.title || !tripForm.departureDate || !tripForm.returnDate || !tripForm.departureCity || !tripForm.hotelName || !tripForm.price || !tripForm.capacity || !tripForm.daysCount) {
       toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
       return;
     }
     createTripMutation.mutate({
       title: tripForm.title,
-      date: tripForm.date,
+      departureDate: tripForm.departureDate,
+      returnDate: tripForm.returnDate,
       departureCity: tripForm.departureCity,
       hotelName: tripForm.hotelName,
       price: tripForm.price,
@@ -227,7 +302,8 @@ export default function AdminDashboard() {
       id: editingTrip.id,
       data: {
         title: editingTrip.title,
-        date: editingTrip.date,
+        departureDate: editingTrip.departureDate,
+        returnDate: editingTrip.returnDate,
         departureCity: editingTrip.departureCity,
         hotelName: editingTrip.hotelName,
         price: editingTrip.price,
@@ -309,12 +385,21 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>تاريخ الرحلة</Label>
+                    <Label>تاريخ المغادرة</Label>
                     <Input 
                       type="date" 
-                      value={tripForm.date}
-                      onChange={(e) => setTripForm({ ...tripForm, date: e.target.value })}
-                      data-testid="input-trip-date"
+                      value={tripForm.departureDate}
+                      onChange={(e) => setTripForm({ ...tripForm, departureDate: e.target.value })}
+                      data-testid="input-trip-departure-date"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>تاريخ العودة</Label>
+                    <Input 
+                      type="date" 
+                      value={tripForm.returnDate}
+                      onChange={(e) => setTripForm({ ...tripForm, returnDate: e.target.value })}
+                      data-testid="input-trip-return-date"
                     />
                   </div>
                   <div className="space-y-2">
@@ -455,7 +540,7 @@ export default function AdminDashboard() {
                           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <Calendar className="w-4 h-4" />
-                              {trip.date}
+                              {trip.departureDate} - {trip.returnDate}
                             </span>
                             <span className="flex items-center gap-1">
                               <MapPin className="w-4 h-4" />
@@ -507,11 +592,19 @@ export default function AdminDashboard() {
                                     />
                                   </div>
                                   <div className="space-y-2">
-                                    <Label>تاريخ الرحلة</Label>
+                                    <Label>تاريخ المغادرة</Label>
                                     <Input 
                                       type="date"
-                                      value={editingTrip.date}
-                                      onChange={(e) => setEditingTrip({ ...editingTrip, date: e.target.value })}
+                                      value={editingTrip.departureDate}
+                                      onChange={(e) => setEditingTrip({ ...editingTrip, departureDate: e.target.value })}
+                                    />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label>تاريخ العودة</Label>
+                                    <Input 
+                                      type="date"
+                                      value={editingTrip.returnDate}
+                                      onChange={(e) => setEditingTrip({ ...editingTrip, returnDate: e.target.value })}
                                     />
                                   </div>
                                   <div className="space-y-2">
@@ -624,6 +717,16 @@ export default function AdminDashboard() {
                           >
                             <Trash2 className="w-4 h-4" />
                             حذف
+                          </Button>
+                          <Button 
+                            variant="secondary" 
+                            size="sm" 
+                            className="gap-1"
+                            onClick={() => setManagingFeaturesTrip(trip)}
+                            data-testid={`button-features-trip-${trip.id}`}
+                          >
+                            <Star className="w-4 h-4" />
+                            المميزات
                           </Button>
                         </div>
                       </div>
@@ -795,6 +898,122 @@ export default function AdminDashboard() {
               {(deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending) ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : "تأكيد الحذف"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Features Management Dialog */}
+      <Dialog open={!!managingFeaturesTrip} onOpenChange={(open) => {
+        if (!open) {
+          setManagingFeaturesTrip(null);
+          setFeatureName("");
+          setFeatureIcon("");
+        }
+      }}>
+        <DialogContent dir="rtl" className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Star className="w-5 h-5" />
+              إدارة مميزات الرحلة
+            </DialogTitle>
+          </DialogHeader>
+          {managingFeaturesTrip && (
+            <div className="space-y-4 py-4">
+              <p className="text-sm text-muted-foreground">
+                رحلة: <strong>{managingFeaturesTrip.title}</strong>
+              </p>
+              
+              <div className="space-y-3 border rounded-lg p-4">
+                <Label className="text-base font-semibold">إضافة ميزة جديدة</Label>
+                <div className="space-y-2">
+                  <Label>اسم الميزة</Label>
+                  <Input 
+                    placeholder="مثال: إفطار مجاني، واي فاي، نقل VIP"
+                    value={featureName}
+                    onChange={(e) => setFeatureName(e.target.value)}
+                    data-testid="input-feature-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>أيقونة الميزة (اختياري)</Label>
+                  <div className="flex items-center gap-4">
+                    <Input 
+                      type="file" 
+                      accept="image/*"
+                      onChange={handleFeatureIconUpload}
+                      disabled={uploadingFeatureIcon}
+                      className="flex-1"
+                      data-testid="input-feature-icon"
+                    />
+                    {uploadingFeatureIcon && <Loader2 className="w-5 h-5 animate-spin" />}
+                    {featureIcon && (
+                      <img src={featureIcon} alt="أيقونة" className="w-10 h-10 object-cover rounded" />
+                    )}
+                  </div>
+                </div>
+                <Button 
+                  onClick={handleAddFeature}
+                  disabled={createFeatureMutation.isPending || !featureName.trim()}
+                  className="w-full gap-2"
+                  data-testid="button-add-feature"
+                >
+                  {createFeatureMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة الميزة
+                </Button>
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-base font-semibold">المميزات الحالية</Label>
+                {featuresLoading ? (
+                  <div className="flex justify-center items-center py-6">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  </div>
+                ) : !tripFeatures || tripFeatures.length === 0 ? (
+                  <div className="text-center py-6 text-muted-foreground border rounded-lg">
+                    <p>لا توجد مميزات لهذه الرحلة</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {tripFeatures.map((feature: TripFeature) => (
+                      <div 
+                        key={feature.id} 
+                        className="flex items-center justify-between border rounded-lg p-3"
+                        data-testid={`feature-item-${feature.id}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          {feature.icon ? (
+                            <img src={feature.icon} alt="" className="w-8 h-8 object-cover rounded" />
+                          ) : (
+                            <div className="w-8 h-8 bg-muted rounded flex items-center justify-center">
+                              <Star className="w-4 h-4 text-muted-foreground" />
+                            </div>
+                          )}
+                          <span>{feature.name}</span>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deleteFeatureMutation.mutate(feature.id)}
+                          disabled={deleteFeatureMutation.isPending}
+                          data-testid={`button-delete-feature-${feature.id}`}
+                        >
+                          <Trash2 className="w-4 h-4 text-destructive" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManagingFeaturesTrip(null)}>
+              إغلاق
             </Button>
           </DialogFooter>
         </DialogContent>
