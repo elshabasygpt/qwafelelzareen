@@ -1,0 +1,47 @@
+Build a comprehensive, professional Web Application for an Umrah & Transport company called "Qawafil Al-Zaireen".
+
+**Tech Stack:**
+- Backend: Python (Flask) with SQLAlchemy for the database.
+- Frontend: HTML5, JavaScript, and Tailwind CSS (via CDN) for styling.
+- Database: SQLite (for easy setup).
+
+**Design Requirements:**
+- **Language:** Arabic (RTL - Right to Left direction is mandatory).
+- **Theme:** Professional, spiritual, and trustworthy. Use a color palette of Gold (#D4AF37), Dark Blue (#1E3A8A), and White.
+- **Responsiveness:** Mobile-first design (crucial for customers booking via phone).
+
+**Core Features & Pages:**
+
+1.  **Landing Page (Home):**
+    - A hero section with a welcoming image and the company name "مؤسسة قوافل الزائرين".
+    - A "Services" section (Umrah Trips, Transportation, Hotel Booking).
+    - A "Why Choose Us" section.
+    - Footer with contact info and social links.
+
+2.  **Trips Page (Listings):**
+    - Display available trips in card format.
+    - Each card must show: Trip Date, Departure City (Dropdown: Abha, Khamis Mushait, Jazan), Hotel Name in Makkah/Madinah, Price, and "Book Now" button.
+    - Use dummy data to seed the database with 3 realistic trips.
+
+3.  **Booking System:**
+    - Clicking "Book Now" takes the user to a detailed form.
+    - Fields: Full Name, ID Number, Phone Number, Number of Passengers.
+    - **Logic:** Validate that the phone number starts with '05'.
+    - On submission, save the booking to the database and show a "Success" message with a Ticket Summary.
+
+4.  **Admin Dashboard (Secure Area):**
+    - Login page (User: admin, Pass: admin123).
+    - **Dashboard View:** A table showing all received bookings (Customer Name, Trip, Phone, Status).
+    - Ability to "Add New Trip" via a form.
+    - Ability to update booking status (Pending -> Confirmed).
+
+**Database Schema:**
+1.  `User` (Admin login).
+2.  `Trip` (id, title, date, departure_city, hotel_name, price, capacity, created_at).
+3.  `Booking` (id, trip_id, customer_name, national_id, phone, passengers_count, status).
+
+**Special Instructions:**
+- Ensure all text in the UI is in Arabic.
+- Use Font Awesome for icons (Bus icon, Kaaba icon, Hotel icon).
+- Create a `replit.nix` file if needed for dependencies.
+- Seed the database automatically when the app starts so I can see examples immediately.
