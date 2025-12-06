@@ -4,6 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "wouter";
 import { Bus, Hotel, MapPin, ShieldCheck, Clock, Users } from "lucide-react";
+import { AboutSection } from "@/components/home/about-section";
+import { PartnersSection } from "@/components/home/partners-section";
+import { GallerySection } from "@/components/home/gallery-section";
+import { TestimonialsSection } from "@/components/home/testimonials-section";
+import { FleetSection } from "@/components/home/fleet-section";
+import { HotelsSection } from "@/components/home/hotels-section";
 
 export default function Home() {
   return (
@@ -39,6 +45,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* About Section - NEW */}
+      <AboutSection />
+
       {/* Services Section */}
       <section id="services" className="py-20 bg-muted/30">
         <div className="container mx-auto px-4">
@@ -67,6 +76,12 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Fleet Section - NEW */}
+      <FleetSection />
+
+      {/* Hotels Section - NEW */}
+      <HotelsSection />
 
       {/* Why Choose Us */}
       <section className="py-20 bg-white">
@@ -112,6 +127,16 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Gallery Section - NEW */}
+      <GallerySection />
+
+      {/* Partners Section - NEW */}
+      <PartnersSection />
+
+      {/* Testimonials Section - NEW */}
+      <TestimonialsSection />
+
     </Layout>
   );
 }
