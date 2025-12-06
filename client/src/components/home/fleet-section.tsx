@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FLEET_DATA } from "@/lib/mock-data";
 import { Wifi, MonitorPlay, Armchair, Coffee, Bus, Crown, CheckCircle2, PlayCircle } from "lucide-react";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export function FleetSection() {
   const companyBuses = FLEET_DATA.filter(item => item.type === 'company');
@@ -71,6 +71,8 @@ function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
                 </button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-[800px] p-0 bg-black border-none overflow-hidden">
+                <DialogTitle className="sr-only">فيديو: {bus.name}</DialogTitle>
+                <DialogDescription className="sr-only">فيديو تعريفي عن {bus.name} ومميزات الأسطول</DialogDescription>
                 <div className="aspect-video w-full">
                   <iframe 
                     width="100%" 
@@ -135,6 +137,8 @@ function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
                       </Button>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-[800px] p-0 bg-black border-none overflow-hidden">
+                      <DialogTitle className="sr-only">فيديو: {bus.name}</DialogTitle>
+                      <DialogDescription className="sr-only">فيديو تعريفي عن {bus.name} ومميزات الأسطول</DialogDescription>
                       <div className="aspect-video w-full">
                         <iframe 
                           width="100%" 
