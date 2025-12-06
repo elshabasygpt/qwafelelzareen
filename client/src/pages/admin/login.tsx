@@ -4,8 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocation } from "wouter";
 import { useState } from "react";
-import { Lock, User } from "lucide-react";
+import { Lock, User, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
+import { useMutation } from "@tanstack/react-query";
 
 export default function AdminLogin() {
   const [username, setUsername] = useState("");
@@ -13,22 +15,28 @@ export default function AdminLogin() {
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (username === "admin" && password === "admin123") {
+  const loginMutation = useMutation({
+    mutationFn: () => api.auth.login(username, password),
+    onSuccess: () => {
       localStorage.setItem("isAdmin", "true");
       setLocation("/admin/dashboard");
       toast({
         title: "تم تسجيل الدخول بنجاح",
         description: "مرحباً بك في لوحة التحكم",
       });
-    } else {
+    },
+    onError: (error: Error) => {
       toast({
         title: "خطأ في تسجيل الدخول",
-        description: "اسم المستخدم أو كلمة المرور غير صحيحة",
+        description: error.message || "اسم المستخدم أو كلمة المرور غير صحيحة",
         variant: "destructive",
       });
-    }
+    },
+  });
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    loginMutation.mutate();
   };
 
   return (
@@ -70,8 +78,19 @@ export default function AdminLogin() {
                 />
               </div>
             </div>
-            <Button type="submit" className="w-full bg-primary hover:bg-primary/90">
-              دخول
+            <Button 
+              type="submit" 
+              className="w-full bg-primary hover:bg-primary/90"
+              disabled={loginMutation.isPending}
+            >
+              {loginMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin ml-2" />
+                  جاري تسجيل الدخول...
+                </>
+              ) : (
+                'دخول'
+              )}
             </Button>
           </form>
         </CardContent>

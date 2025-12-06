@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Layout from "@/components/layout";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,8 +10,9 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { MapPin, Phone, Mail, Clock, Send, CheckCircle2 } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, Loader2 } from "lucide-react";
 import officeImage from "@assets/stock_images/customer_service_sau_a9209f12.jpg";
+import { useMutation } from "@tanstack/react-query";
 
 const contactSchema = z.object({
   fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
@@ -37,10 +39,27 @@ export default function Contact() {
     }
   });
 
+  const contactMutation = useMutation({
+    mutationFn: api.contacts.create,
+    onSuccess: () => {
+      toast({
+        title: "تم إرسال رسالتك بنجاح",
+        description: "شكراً لتواصلك معنا. سيقوم فريق خدمة العملاء بالرد عليك في أقرب وقت ممكن.",
+      });
+      setIsSuccess(true);
+      form.reset();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "خطأ في إرسال الرسالة",
+        description: error.message || "حدث خطأ أثناء إرسال الرسالة",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: ContactFormValues) => {
-    console.log("Contact submitted:", data);
-    setIsSuccess(true);
-    // In a real app, this would send an email or save to DB
+    contactMutation.mutate(data);
   };
 
   return (
@@ -226,9 +245,23 @@ export default function Contact() {
                       )}
                     />
 
-                    <Button type="submit" size="lg" className="w-full text-lg gap-2">
-                      <Send className="w-5 h-5" />
-                      إرسال الرسالة
+                    <Button 
+                      type="submit" 
+                      size="lg" 
+                      className="w-full text-lg gap-2"
+                      disabled={contactMutation.isPending}
+                    >
+                      {contactMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                          جاري الإرسال...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-5 h-5" />
+                          إرسال الرسالة
+                        </>
+                      )}
                     </Button>
                   </form>
                 </Form>

@@ -1,0 +1,128 @@
+type Trip = {
+  id: number;
+  title: string;
+  date: string;
+  departureCity: string;
+  hotelName: string;
+  price: string;
+  capacity: number;
+  image: string;
+};
+
+type Booking = {
+  id: number;
+  tripId: number;
+  customerName: string;
+  nationalId: string;
+  phone: string;
+  passengersCount: number;
+  status: 'pending' | 'confirmed' | 'cancelled';
+  createdAt: string;
+};
+
+type Contact = {
+  id: number;
+  fullName: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+};
+
+export const api = {
+  trips: {
+    getAll: async (): Promise<Trip[]> => {
+      const res = await fetch('/api/trips');
+      if (!res.ok) throw new Error('Failed to fetch trips');
+      return res.json();
+    },
+    getById: async (id: number): Promise<Trip> => {
+      const res = await fetch(`/api/trips/${id}`);
+      if (!res.ok) throw new Error('Failed to fetch trip');
+      return res.json();
+    },
+  },
+  
+  bookings: {
+    create: async (data: {
+      tripId: number;
+      customerName: string;
+      nationalId: string;
+      phone: string;
+      passengersCount: number;
+    }) => {
+      const res = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create booking');
+      }
+      return res.json();
+    },
+    getAll: async (): Promise<Booking[]> => {
+      const res = await fetch('/api/admin/bookings');
+      if (!res.ok) throw new Error('Failed to fetch bookings');
+      return res.json();
+    },
+    updateStatus: async (id: number, status: 'pending' | 'confirmed' | 'cancelled') => {
+      const res = await fetch(`/api/admin/bookings/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error('Failed to update booking status');
+      return res.json();
+    },
+  },
+  
+  contacts: {
+    create: async (data: {
+      fullName: string;
+      email: string;
+      phone: string;
+      subject: string;
+      message: string;
+    }) => {
+      const res = await fetch('/api/contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to send contact message');
+      }
+      return res.json();
+    },
+  },
+  
+  auth: {
+    login: async (username: string, password: string) => {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Login failed');
+      }
+      return res.json();
+    },
+    logout: async () => {
+      const res = await fetch('/api/auth/logout', {
+        method: 'POST',
+      });
+      if (!res.ok) throw new Error('Logout failed');
+      return res.json();
+    },
+    me: async () => {
+      const res = await fetch('/api/auth/me');
+      if (!res.ok) return null;
+      return res.json();
+    },
+  },
+};

@@ -1,5 +1,5 @@
 import Layout from "@/components/layout";
-import { TRIPS } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,9 +10,10 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, MapPin, Hotel, CheckCircle2 } from "lucide-react";
+import { Calendar, MapPin, Hotel, CheckCircle2, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Separator } from "@/components/ui/separator";
+import { useQuery, useMutation } from "@tanstack/react-query";
 
 const bookingSchema = z.object({
   fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
@@ -32,7 +33,28 @@ export default function Booking() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [bookingData, setBookingData] = useState<BookingFormValues | null>(null);
 
-  const trip = TRIPS.find(t => t.id === tripId);
+  const { data: trip, isLoading: tripLoading } = useQuery({
+    queryKey: ['trip', tripId],
+    queryFn: () => api.trips.getById(tripId),
+    enabled: !!tripId,
+  });
+
+  const bookingMutation = useMutation({
+    mutationFn: api.bookings.create,
+    onSuccess: (data) => {
+      toast({
+        title: "تم الحجز بنجاح!",
+        description: "شكراً لك، تم استلام طلب حجزك بنجاح",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "خطأ في الحجز",
+        description: error.message || "حدث خطأ أثناء عملية الحجز",
+        variant: "destructive",
+      });
+    },
+  });
 
   const form = useForm<BookingFormValues>({
     resolver: zodResolver(bookingSchema),
@@ -40,6 +62,17 @@ export default function Booking() {
       passengers: 1
     }
   });
+
+  if (tripLoading) {
+    return (
+      <Layout>
+        <div className="container mx-auto px-4 py-20 text-center">
+          <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">جاري تحميل بيانات الرحلة...</p>
+        </div>
+      </Layout>
+    );
+  }
 
   if (!trip) {
     return (
@@ -53,11 +86,19 @@ export default function Booking() {
   }
 
   const onSubmit = (data: BookingFormValues) => {
-    // Mock API call
-    console.log("Booking submitted:", { tripId, ...data });
-    setBookingData(data);
-    setIsSuccess(true);
-    window.scrollTo(0, 0);
+    bookingMutation.mutate({
+      tripId,
+      customerName: data.fullName,
+      nationalId: data.nationalId,
+      phone: data.phone,
+      passengersCount: data.passengers,
+    }, {
+      onSuccess: () => {
+        setBookingData(data);
+        setIsSuccess(true);
+        window.scrollTo(0, 0);
+      }
+    });
   };
 
   if (isSuccess && bookingData) {
@@ -85,7 +126,7 @@ export default function Booking() {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">الفندق:</span>
-                  <span className="font-medium">{trip.hotel_name}</span>
+                  <span className="font-medium">{trip.hotelName}</span>
                 </div>
               </div>
 
@@ -142,11 +183,11 @@ export default function Booking() {
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <MapPin className="w-4 h-4 text-secondary" />
-                      <span>من: {trip.departure_city}</span>
+                      <span>من: {trip.departureCity}</span>
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <Hotel className="w-4 h-4 text-secondary" />
-                      <span>{trip.hotel_name}</span>
+                      <span>{trip.hotelName}</span>
                     </div>
                   </div>
                   
@@ -235,8 +276,20 @@ export default function Booking() {
                         </span>
                       </div>
 
-                      <Button type="submit" size="lg" className="w-full bg-primary hover:bg-primary/90 text-lg py-6">
-                        تأكيد الحجز
+                      <Button 
+                        type="submit" 
+                        size="lg" 
+                        className="w-full bg-primary hover:bg-primary/90 text-lg py-6"
+                        disabled={bookingMutation.isPending}
+                      >
+                        {bookingMutation.isPending ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin ml-2" />
+                            جاري الحجز...
+                          </>
+                        ) : (
+                          'تأكيد الحجز'
+                        )}
                       </Button>
                     </form>
                   </Form>

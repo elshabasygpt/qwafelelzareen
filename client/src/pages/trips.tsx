@@ -1,19 +1,36 @@
 import Layout from "@/components/layout";
-import { TRIPS } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Hotel, Users, ArrowLeft } from "lucide-react";
+import { Calendar, MapPin, Hotel, Users, ArrowLeft, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useQuery } from "@tanstack/react-query";
 
 export default function Trips() {
   const [filterCity, setFilterCity] = useState<string>("all");
+  
+  const { data: trips, isLoading, error } = useQuery({
+    queryKey: ['trips'],
+    queryFn: api.trips.getAll,
+  });
 
-  const filteredTrips = filterCity === "all" 
-    ? TRIPS 
-    : TRIPS.filter(trip => trip.departure_city === filterCity);
+  const filteredTrips = !trips ? [] : filterCity === "all" 
+    ? trips 
+    : trips.filter(trip => trip.departureCity === filterCity);
+
+  if (error) {
+    return (
+      <Layout>
+        <div className="container mx-auto px-4 py-20 text-center">
+          <h2 className="text-2xl font-bold mb-4 text-destructive">حدث خطأ في تحميل الرحلات</h2>
+          <p className="text-muted-foreground mb-4">يرجى المحاولة مرة أخرى</p>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
@@ -26,7 +43,7 @@ export default function Trips() {
             </div>
             
             <div className="w-full md:w-64">
-              <Select value={filterCity} onValueChange={setFilterCity}>
+              <Select value={filterCity} onValueChange={setFilterCity} disabled={isLoading}>
                 <SelectTrigger className="bg-white">
                   <SelectValue placeholder="تصفية حسب مدينة المغادرة" />
                 </SelectTrigger>
@@ -40,7 +57,12 @@ export default function Trips() {
             </div>
           </div>
 
-          {filteredTrips.length === 0 ? (
+          {isLoading ? (
+            <div className="flex justify-center items-center py-20">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              <span className="mr-3 text-lg">جاري تحميل الرحلات...</span>
+            </div>
+          ) : filteredTrips.length === 0 ? (
             <div className="text-center py-20 bg-white rounded-lg shadow-sm">
               <h3 className="text-xl font-bold text-muted-foreground">لا توجد رحلات متاحة حالياً لهذه المدينة</h3>
               <Button 
@@ -69,8 +91,8 @@ export default function Trips() {
                   <CardHeader>
                     <div className="flex justify-between items-start">
                       <Badge variant="outline" className="mb-2 bg-primary/5 text-primary border-primary/20">
-                        {trip.departure_city === 'Abha' ? 'أبها' : 
-                         trip.departure_city === 'Jazan' ? 'جازان' : 'خميس مشيط'}
+                        {trip.departureCity === 'Abha' ? 'أبها' : 
+                         trip.departureCity === 'Jazan' ? 'جازان' : 'خميس مشيط'}
                       </Badge>
                       <span className="text-sm text-muted-foreground flex items-center gap-1">
                         <Users className="w-3 h-3" />
@@ -87,13 +109,13 @@ export default function Trips() {
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <Hotel className="w-4 h-4 text-secondary" />
-                      <span>الفندق: {trip.hotel_name}</span>
+                      <span>الفندق: {trip.hotelName}</span>
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <MapPin className="w-4 h-4 text-secondary" />
                       <span>الانطلاق من: {
-                        trip.departure_city === 'Abha' ? 'أبها - المحطة الرئيسية' : 
-                        trip.departure_city === 'Jazan' ? 'جازان - الكورنيش' : 'خميس مشيط - وسط البلد'
+                        trip.departureCity === 'Abha' ? 'أبها - المحطة الرئيسية' : 
+                        trip.departureCity === 'Jazan' ? 'جازان - الكورنيش' : 'خميس مشيط - وسط البلد'
                       }</span>
                     </div>
                   </CardContent>

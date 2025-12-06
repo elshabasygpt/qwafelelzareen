@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { INITIAL_BOOKINGS, TRIPS, type Trip, type Booking } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,13 +9,55 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Bus, LogOut, PlusCircle, Calendar as CalendarIcon } from "lucide-react";
+import { Bus, LogOut, PlusCircle, Calendar as CalendarIcon, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export default function AdminDashboard() {
-  const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: bookings, isLoading: bookingsLoading } = useQuery({
+    queryKey: ['admin-bookings'],
+    queryFn: api.bookings.getAll,
+  });
+
+  const { data: trips } = useQuery({
+    queryKey: ['trips'],
+    queryFn: api.trips.getAll,
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: 'pending' | 'confirmed' | 'cancelled' }) =>
+      api.bookings.updateStatus(id, status),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+      toast({
+        title: "تم تحديث الحالة",
+        description: `تم تغيير حالة الحجز رقم #${variables.id} بنجاح`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "خطأ في التحديث",
+        description: error.message || "حدث خطأ أثناء تحديث الحالة",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: api.auth.logout,
+    onSuccess: () => {
+      localStorage.removeItem("isAdmin");
+      setLocation("/admin/login");
+    },
+    onError: () => {
+      localStorage.removeItem("isAdmin");
+      setLocation("/admin/login");
+    },
+  });
 
   // Check auth
   if (localStorage.getItem("isAdmin") !== "true") {
@@ -24,20 +66,15 @@ export default function AdminDashboard() {
   }
 
   const handleLogout = () => {
-    localStorage.removeItem("isAdmin");
-    setLocation("/admin/login");
+    logoutMutation.mutate();
   };
 
-  const updateStatus = (id: number, newStatus: Booking['status']) => {
-    setBookings(bookings.map(b => b.id === id ? { ...b, status: newStatus } : b));
-    toast({
-      title: "تم تحديث الحالة",
-      description: `تم تغيير حالة الحجز رقم #${id} بنجاح`,
-    });
+  const updateStatus = (id: number, newStatus: 'pending' | 'confirmed' | 'cancelled') => {
+    updateStatusMutation.mutate({ id, status: newStatus });
   };
 
   const getTripName = (tripId: number) => {
-    return TRIPS.find(t => t.id === tripId)?.title || "غير معروف";
+    return trips?.find(t => t.id === tripId)?.title || "غير معروف";
   };
 
   return (
@@ -73,29 +110,39 @@ export default function AdminDashboard() {
                 <CardDescription>عرض وإدارة طلبات الحجز المقدمة من العملاء</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-right">رقم الحجز</TableHead>
-                        <TableHead className="text-right">اسم العميل</TableHead>
-                        <TableHead className="text-right">الرحلة</TableHead>
-                        <TableHead className="text-right">رقم الجوال</TableHead>
-                        <TableHead className="text-right">عدد الركاب</TableHead>
-                        <TableHead className="text-right">الحالة</TableHead>
-                        <TableHead className="text-right">تحديث الحالة</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {bookings.map((booking) => (
+                {bookingsLoading ? (
+                  <div className="flex justify-center items-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    <span className="mr-3 text-lg">جاري تحميل الحجوزات...</span>
+                  </div>
+                ) : !bookings || bookings.length === 0 ? (
+                  <div className="text-center py-20 text-muted-foreground">
+                    <p className="text-lg">لا توجد حجوزات حالياً</p>
+                  </div>
+                ) : (
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right">رقم الحجز</TableHead>
+                          <TableHead className="text-right">اسم العميل</TableHead>
+                          <TableHead className="text-right">الرحلة</TableHead>
+                          <TableHead className="text-right">رقم الجوال</TableHead>
+                          <TableHead className="text-right">عدد الركاب</TableHead>
+                          <TableHead className="text-right">الحالة</TableHead>
+                          <TableHead className="text-right">تحديث الحالة</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {bookings.map((booking) => (
                         <TableRow key={booking.id}>
                           <TableCell className="font-medium">#{booking.id}</TableCell>
-                          <TableCell>{booking.customer_name}</TableCell>
-                          <TableCell className="max-w-[200px] truncate" title={getTripName(booking.trip_id)}>
-                            {getTripName(booking.trip_id)}
+                          <TableCell>{booking.customerName}</TableCell>
+                          <TableCell className="max-w-[200px] truncate" title={getTripName(booking.tripId)}>
+                            {getTripName(booking.tripId)}
                           </TableCell>
                           <TableCell>{booking.phone}</TableCell>
-                          <TableCell>{booking.passengers_count}</TableCell>
+                          <TableCell>{booking.passengersCount}</TableCell>
                           <TableCell>
                             <Badge variant={
                               booking.status === 'confirmed' ? 'default' : 
@@ -108,7 +155,8 @@ export default function AdminDashboard() {
                           <TableCell>
                             <Select 
                               defaultValue={booking.status} 
-                              onValueChange={(val) => updateStatus(booking.id, val as Booking['status'])}
+                              onValueChange={(val) => updateStatus(booking.id, val as 'pending' | 'confirmed' | 'cancelled')}
+                              disabled={updateStatusMutation.isPending}
                             >
                               <SelectTrigger className="w-[130px]">
                                 <SelectValue />
@@ -125,6 +173,7 @@ export default function AdminDashboard() {
                     </TableBody>
                   </Table>
                 </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
