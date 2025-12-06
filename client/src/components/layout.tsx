@@ -11,6 +11,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navLinks = [
     { href: "/", label: "الرئيسية" },
     { href: "/trips", label: "رحلاتنا" },
+    { href: "/hotels", label: "فنادقنا" },
     { href: "/admin/login", label: "دخول الإدارة" },
   ];
 

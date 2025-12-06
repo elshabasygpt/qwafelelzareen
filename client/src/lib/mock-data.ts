@@ -5,6 +5,14 @@ import logoGov from "@assets/stock_images/ministry_of_hajj_and_8bc5c061.jpg";
 import logoCharity from "@assets/stock_images/islamic_charity_foun_1daa8e6d.jpg";
 import logoCorp from "@assets/stock_images/corporate_business_p_0fa430da.jpg";
 
+// Hotel Images
+import hotelRoom from "@assets/stock_images/luxury_hotel_room_ma_762c2cd4.jpg";
+import hotelLobby from "@assets/stock_images/luxury_hotel_lobby_m_b40df5ad.jpg";
+import hotelBath from "@assets/stock_images/modern_hotel_bathroo_fdbb5fc1.jpg";
+import hotelRest from "@assets/stock_images/hotel_restaurant_buf_91e4b742.jpg";
+import kaabaView from "@assets/stock_images/kaaba_view_from_hote_7f1352d9.jpg";
+import madinahHotel from "@assets/stock_images/madinah_hotel_exteri_04957d8d.jpg";
+
 export type FleetItem = {
   id: number;
   name: string;
@@ -192,5 +200,56 @@ export const PARTNERS = [
     type: "supporter",
     image: logoCharity,
     description: "دعم سخي ومستمر لتطوير خدماتنا الموجهة لذوي الاحتياجات الخاصة من المعتمرين."
+  }
+];
+
+export const HOTELS_DATA = [
+  {
+    id: 1,
+    name: "فندق ساعة مكة فيرمونت",
+    city: "Makkah",
+    stars: 5,
+    distance: "0 متر (داخل الحرم)",
+    description: "أيقونة الضيافة في مكة المكرمة، يتميز بإطلالات مباشرة على الكعبة المشرفة والحرم المكي. يوفر الفندق تجربة فاخرة لا تضاهى مع خدمات عالمية المستوى.",
+    features: ["إطلالة مباشرة على الكعبة", "مصلى متصل بالحرم", "7 مطاعم عالمية", "نادي صحي وسبا", "خدمة غرف 24 ساعة"],
+    images: [kaabaView, hotelRoom, hotelLobby, hotelBath],
+    mainImage: kaabaView,
+    location: "وقف الملك عبدالعزيز، أجياد، مكة المكرمة"
+  },
+  {
+    id: 2,
+    name: "فندق سويس أوتيل المقام",
+    city: "Makkah",
+    stars: 5,
+    distance: "50 متر",
+    description: "يقع في قلب العالم الإسلامي، ويوفر إطلالات بانورامية خلابة على المدينة المقدسة. يتميز بمدخل مباشر إلى الحرم المكي عبر مجمع أبراج البيت.",
+    features: ["مدخل مباشر للحرم", "إطلالات بانورامية", "مطاعم متنوعة", "مركز تسوق", "خدمات لرجال الأعمال"],
+    images: [hotelLobby, hotelRoom, hotelRest, hotelBath],
+    mainImage: hotelLobby,
+    location: "مجمع أبراج البيت، مكة المكرمة"
+  },
+  {
+    id: 3,
+    name: "فندق بولمان زمزم المدينة",
+    city: "Madinah",
+    stars: 5,
+    distance: "150 متر",
+    description: "يقع الفندق على بعد خطوات قليلة من المسجد النبوي الشريف، ويقدم مزيجاً فريداً من الروحانية والرفاهية العصرية.",
+    features: ["قريب من الروضة الشريفة", "خدمة واي فاي سريعة", "مواقف سيارات", "مطعم الروشن", "قاعات اجتماعات"],
+    images: [madinahHotel, hotelRoom, hotelLobby, hotelRest],
+    mainImage: madinahHotel,
+    location: "عمرو بن الجموح، المدينة المنورة"
+  },
+  {
+    id: 4,
+    name: "فندق أنوار المدينة موفنبيك",
+    city: "Madinah",
+    stars: 5,
+    distance: "50 متر",
+    description: "أكبر فندق في المدينة المنورة مع مرافق واسعة ومتعددة. يعتبر الخيار الأمثل للعائلات والمجموعات الكبيرة لقربه الشديد من الحرم النبوي.",
+    features: ["موقع متميز", "سعة استيعابية كبيرة", "4 مطاعم", "مركز تسوق متصل", "خدمة صف السيارات"],
+    images: [hotelRest, madinahHotel, hotelLobby, hotelRoom],
+    mainImage: hotelRest,
+    location: "المنطقة المركزية الشمالية، المدينة المنورة"
   }
 ];
