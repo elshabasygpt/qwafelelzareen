@@ -14,6 +14,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/fleet", label: "أسطولنا" },
     { href: "/hotels", label: "فنادقنا" },
     { href: "/gallery", label: "المعرض" },
+    { href: "/contact", label: "اتصل بنا" },
     { href: "/admin/login", label: "دخول الإدارة" },
   ];
 
