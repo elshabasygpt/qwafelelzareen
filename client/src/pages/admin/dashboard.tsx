@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign } from "lucide-react";
+import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -23,6 +23,9 @@ type Trip = {
   price: string;
   capacity: number;
   image: string;
+  daysCount: number;
+  gatheringLocationUrl: string | null;
+  hotelLocationUrl: string | null;
 };
 
 export default function AdminDashboard() {
@@ -38,9 +41,14 @@ export default function AdminDashboard() {
     price: "",
     capacity: "",
     image: "/placeholder-trip.jpg",
+    daysCount: "3",
+    gatheringLocationUrl: "",
+    hotelLocationUrl: "",
   });
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<{ type: string; id: number } | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingEditImage, setUploadingEditImage] = useState(false);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
@@ -81,12 +89,41 @@ export default function AdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['trips'] });
       toast({ title: "تمت إضافة الرحلة بنجاح" });
-      setTripForm({ title: "", date: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg" });
+      setTripForm({ title: "", date: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "" });
     },
     onError: (error: Error) => {
       toast({ title: "خطأ في إضافة الرحلة", description: error.message, variant: "destructive" });
     },
   });
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (isEdit) {
+      setUploadingEditImage(true);
+    } else {
+      setUploadingImage(true);
+    }
+    
+    try {
+      const result = await api.upload(file);
+      if (isEdit && editingTrip) {
+        setEditingTrip({ ...editingTrip, image: result.url });
+      } else {
+        setTripForm({ ...tripForm, image: result.url });
+      }
+      toast({ title: "تم رفع الصورة بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+    } finally {
+      if (isEdit) {
+        setUploadingEditImage(false);
+      } else {
+        setUploadingImage(false);
+      }
+    }
+  };
 
   const updateTripMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Partial<Trip> }) => api.trips.update(id, data),
@@ -166,7 +203,7 @@ export default function AdminDashboard() {
   };
 
   const handleCreateTrip = () => {
-    if (!tripForm.title || !tripForm.date || !tripForm.departureCity || !tripForm.hotelName || !tripForm.price || !tripForm.capacity) {
+    if (!tripForm.title || !tripForm.date || !tripForm.departureCity || !tripForm.hotelName || !tripForm.price || !tripForm.capacity || !tripForm.daysCount) {
       toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
       return;
     }
@@ -178,6 +215,9 @@ export default function AdminDashboard() {
       price: tripForm.price,
       capacity: parseInt(tripForm.capacity),
       image: tripForm.image || "/placeholder-trip.jpg",
+      daysCount: parseInt(tripForm.daysCount),
+      gatheringLocationUrl: tripForm.gatheringLocationUrl || undefined,
+      hotelLocationUrl: tripForm.hotelLocationUrl || undefined,
     });
   };
 
@@ -193,6 +233,9 @@ export default function AdminDashboard() {
         price: editingTrip.price,
         capacity: editingTrip.capacity,
         image: editingTrip.image,
+        daysCount: editingTrip.daysCount,
+        gatheringLocationUrl: editingTrip.gatheringLocationUrl,
+        hotelLocationUrl: editingTrip.hotelLocationUrl,
       },
     });
   };
@@ -319,6 +362,55 @@ export default function AdminDashboard() {
                       data-testid="input-trip-capacity"
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label>عدد الأيام</Label>
+                    <Input 
+                      type="number" 
+                      placeholder="3" 
+                      value={tripForm.daysCount}
+                      onChange={(e) => setTripForm({ ...tripForm, daysCount: e.target.value })}
+                      data-testid="input-trip-days"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>رابط موقع التجمع (Google Maps)</Label>
+                    <Input 
+                      type="url" 
+                      placeholder="https://maps.google.com/..." 
+                      value={tripForm.gatheringLocationUrl}
+                      onChange={(e) => setTripForm({ ...tripForm, gatheringLocationUrl: e.target.value })}
+                      data-testid="input-trip-gathering-location"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>رابط موقع الفندق (Google Maps)</Label>
+                    <Input 
+                      type="url" 
+                      placeholder="https://maps.google.com/..." 
+                      value={tripForm.hotelLocationUrl}
+                      onChange={(e) => setTripForm({ ...tripForm, hotelLocationUrl: e.target.value })}
+                      data-testid="input-trip-hotel-location"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>صورة الرحلة</Label>
+                  <div className="flex items-center gap-4">
+                    <Input 
+                      type="file" 
+                      accept="image/*"
+                      onChange={(e) => handleImageUpload(e)}
+                      disabled={uploadingImage}
+                      className="flex-1"
+                      data-testid="input-trip-image"
+                    />
+                    {uploadingImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                    {tripForm.image && tripForm.image !== "/placeholder-trip.jpg" && (
+                      <img src={tripForm.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                    )}
+                  </div>
                 </div>
                 <div className="pt-4">
                   <Button 
@@ -381,6 +473,10 @@ export default function AdminDashboard() {
                               <Users className="w-4 h-4" />
                               {trip.capacity} مقعد
                             </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-4 h-4" />
+                              {trip.daysCount} أيام
+                            </span>
                           </div>
                         </div>
                         <div className="flex gap-2">
@@ -441,7 +537,7 @@ export default function AdminDashboard() {
                                       onChange={(e) => setEditingTrip({ ...editingTrip, hotelName: e.target.value })}
                                     />
                                   </div>
-                                  <div className="grid grid-cols-2 gap-4">
+                                  <div className="grid grid-cols-3 gap-4">
                                     <div className="space-y-2">
                                       <Label>السعر (ر.س)</Label>
                                       <Input 
@@ -457,6 +553,48 @@ export default function AdminDashboard() {
                                         value={editingTrip.capacity}
                                         onChange={(e) => setEditingTrip({ ...editingTrip, capacity: parseInt(e.target.value) || 0 })}
                                       />
+                                    </div>
+                                    <div className="space-y-2">
+                                      <Label>عدد الأيام</Label>
+                                      <Input 
+                                        type="number"
+                                        value={editingTrip.daysCount}
+                                        onChange={(e) => setEditingTrip({ ...editingTrip, daysCount: parseInt(e.target.value) || 3 })}
+                                      />
+                                    </div>
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label>رابط موقع التجمع</Label>
+                                    <Input 
+                                      type="url"
+                                      placeholder="https://maps.google.com/..."
+                                      value={editingTrip.gatheringLocationUrl || ""}
+                                      onChange={(e) => setEditingTrip({ ...editingTrip, gatheringLocationUrl: e.target.value || null })}
+                                    />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label>رابط موقع الفندق</Label>
+                                    <Input 
+                                      type="url"
+                                      placeholder="https://maps.google.com/..."
+                                      value={editingTrip.hotelLocationUrl || ""}
+                                      onChange={(e) => setEditingTrip({ ...editingTrip, hotelLocationUrl: e.target.value || null })}
+                                    />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label>صورة الرحلة</Label>
+                                    <div className="flex items-center gap-4">
+                                      <Input 
+                                        type="file" 
+                                        accept="image/*"
+                                        onChange={(e) => handleImageUpload(e, true)}
+                                        disabled={uploadingEditImage}
+                                        className="flex-1"
+                                      />
+                                      {uploadingEditImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                                      {editingTrip.image && (
+                                        <img src={editingTrip.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                                      )}
                                     </div>
                                   </div>
                                 </div>

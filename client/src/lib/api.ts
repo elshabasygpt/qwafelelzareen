@@ -7,6 +7,9 @@ type Trip = {
   price: string;
   capacity: number;
   image: string;
+  daysCount: number;
+  gatheringLocationUrl: string | null;
+  hotelLocationUrl: string | null;
 };
 
 type Booking = {
@@ -30,6 +33,20 @@ type Contact = {
 };
 
 export const api = {
+  upload: async (file: File): Promise<{ url: string }> => {
+    const formData = new FormData();
+    formData.append('image', file);
+    const res = await fetch('/api/admin/upload', {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.message || 'Failed to upload image');
+    }
+    return res.json();
+  },
+  
   trips: {
     getAll: async (): Promise<Trip[]> => {
       const res = await fetch('/api/trips');
@@ -49,6 +66,9 @@ export const api = {
       price: string;
       capacity: number;
       image: string;
+      daysCount: number;
+      gatheringLocationUrl?: string;
+      hotelLocationUrl?: string;
     }) => {
       const res = await fetch('/api/admin/trips', {
         method: 'POST',
@@ -69,6 +89,9 @@ export const api = {
       price: string;
       capacity: number;
       image: string;
+      daysCount: number;
+      gatheringLocationUrl: string | null;
+      hotelLocationUrl: string | null;
     }>) => {
       const res = await fetch(`/api/admin/trips/${id}`, {
         method: 'PUT',

@@ -18,6 +18,9 @@ export const trips = pgTable("trips", {
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
   capacity: integer("capacity").notNull(),
   image: text("image").notNull(),
+  daysCount: integer("days_count").notNull().default(3),
+  gatheringLocationUrl: text("gathering_location_url"),
+  hotelLocationUrl: text("hotel_location_url"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
