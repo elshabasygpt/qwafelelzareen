@@ -74,6 +74,11 @@ export default function Home() {
     queryFn: api.whyChooseUs.getAll,
   });
 
+  const { data: companyInfo } = useQuery({
+    queryKey: ['company-info'],
+    queryFn: api.companyInfo.get,
+  });
+
   const services = servicesData && servicesData.length > 0 
     ? servicesData.sort((a, b) => a.order - b.order) 
     : defaultServices;
@@ -152,7 +157,7 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div className="relative h-[400px] rounded-2xl overflow-hidden shadow-2xl">
               <img 
-                src="https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&q=80" 
+                src={(companyInfo as any)?.whyChooseUsImage || "https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&q=80"} 
                 alt="Why choose us" 
                 className="w-full h-full object-cover"
               />

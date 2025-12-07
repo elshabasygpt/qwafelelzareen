@@ -243,8 +243,10 @@ export default function AdminDashboard() {
     whatsapp: "",
     aboutUs: "",
     aboutImage: "",
+    whyChooseUsImage: "",
   });
   const [uploadingAboutImage, setUploadingAboutImage] = useState(false);
+  const [uploadingWhyChooseUsImage, setUploadingWhyChooseUsImage] = useState(false);
 
   // Services state
   const [serviceForm, setServiceForm] = useState({
@@ -341,6 +343,7 @@ export default function AdminDashboard() {
         whatsapp: companyInfo.whatsapp || "",
         aboutUs: (companyInfo as any).aboutUs || "",
         aboutImage: (companyInfo as any).aboutImage || "",
+        whyChooseUsImage: (companyInfo as any).whyChooseUsImage || "",
       });
     }
   }, [companyInfo]);
@@ -366,6 +369,30 @@ export default function AdminDashboard() {
       toast({ title: "خطأ في رفع الصورة", variant: "destructive" });
     } finally {
       setUploadingAboutImage(false);
+    }
+  };
+
+  const handleWhyChooseUsImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setUploadingWhyChooseUsImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await response.json();
+      if (data.url) {
+        setCompanyInfoForm(prev => ({ ...prev, whyChooseUsImage: data.url }));
+        toast({ title: "تم رفع الصورة بنجاح" });
+      }
+    } catch (error) {
+      toast({ title: "خطأ في رفع الصورة", variant: "destructive" });
+    } finally {
+      setUploadingWhyChooseUsImage(false);
     }
   };
 
@@ -3625,6 +3652,7 @@ export default function AdminDashboard() {
                       whatsapp: companyInfoForm.whatsapp || null,
                       aboutUs: companyInfoForm.aboutUs || null,
                       aboutImage: companyInfoForm.aboutImage || null,
+                      whyChooseUsImage: companyInfoForm.whyChooseUsImage || null,
                     } as any);
                   }} className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -3747,6 +3775,24 @@ export default function AdminDashboard() {
                       {companyInfoForm.aboutImage && (
                         <div className="mt-2">
                           <img src={companyInfoForm.aboutImage} alt="صورة من نحن" className="w-32 h-32 object-cover rounded-lg" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2"><Image className="w-4 h-4" /> صورة قسم "لماذا نحن"</Label>
+                      <div className="flex items-center gap-4">
+                        <Input 
+                          type="file" 
+                          accept="image/*"
+                          onChange={handleWhyChooseUsImageUpload}
+                          disabled={uploadingWhyChooseUsImage}
+                          data-testid="input-why-choose-us-image"
+                        />
+                        {uploadingWhyChooseUsImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                      </div>
+                      {companyInfoForm.whyChooseUsImage && (
+                        <div className="mt-2">
+                          <img src={companyInfoForm.whyChooseUsImage} alt="صورة لماذا نحن" className="w-32 h-32 object-cover rounded-lg" />
                         </div>
                       )}
                     </div>
