@@ -39,6 +39,9 @@ type Booking = {
   nationalId: string;
   phone: string;
   passengersCount: number;
+  adultsCount: number;
+  childrenCount: number;
+  childrenAges: string | null;
   departureCity: string | null;
   roomType: 'shared' | 'private_double' | 'private_triple';
   status: 'pending' | 'confirmed' | 'cancelled';
@@ -215,6 +218,9 @@ export const api = {
       nationalId: string;
       phone: string;
       passengersCount: number;
+      adultsCount: number;
+      childrenCount: number;
+      childrenAges?: string;
       departureCity?: string;
       roomType?: string;
     }) => {

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, MapPin, Hotel, CheckCircle2, Loader2, Navigation, Bed } from "lucide-react";
+import { Calendar, Hotel, CheckCircle2, Loader2, Navigation, Bed, Users, Baby } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Separator } from "@/components/ui/separator";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -29,7 +29,8 @@ const bookingSchema = z.object({
   fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
   nationalId: z.string().length(10, "رقم الهوية يجب أن يكون 10 أرقام"),
   phone: z.string().regex(/^05\d{8}$/, "رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام"),
-  passengers: z.coerce.number().min(1, "يجب اختيار راكب واحد على الأقل").max(10, "الحد الأقصى 10 ركاب"),
+  adultsCount: z.coerce.number().min(1, "يجب وجود شخص بالغ واحد على الأقل").max(10, "الحد الأقصى 10 أشخاص"),
+  childrenCount: z.coerce.number().min(0, "لا يمكن أن يكون عدد الأطفال سالباً").max(10, "الحد الأقصى 10 أطفال"),
   departureCity: z.string().optional(),
   roomType: z.enum(["shared", "private_double", "private_triple"]).default("shared"),
 });
@@ -45,6 +46,7 @@ export default function Booking() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [bookingData, setBookingData] = useState<BookingFormValues | null>(null);
   const [selectedCityOption, setSelectedCityOption] = useState<TripCityOption | null>(null);
+  const [childrenAges, setChildrenAges] = useState<number[]>([]);
 
   const { data: trip, isLoading: tripLoading } = useQuery({
     queryKey: ['trip', tripId],
@@ -81,13 +83,16 @@ export default function Booking() {
   const form = useForm<BookingFormValues>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
-      passengers: 1,
+      adultsCount: 1,
+      childrenCount: 0,
       roomType: "shared",
     }
   });
 
   const selectedCity = form.watch("departureCity");
   const selectedRoomType = form.watch("roomType");
+  const adultsCount = form.watch("adultsCount") || 1;
+  const childrenCountValue = form.watch("childrenCount") || 0;
   
   useEffect(() => {
     if (selectedCity && cityOptions.length > 0) {
@@ -97,6 +102,26 @@ export default function Booking() {
       setSelectedCityOption(null);
     }
   }, [selectedCity, cityOptions]);
+
+  useEffect(() => {
+    const newAges = [...childrenAges];
+    if (childrenCountValue > childrenAges.length) {
+      for (let i = childrenAges.length; i < childrenCountValue; i++) {
+        newAges.push(0);
+      }
+    } else if (childrenCountValue < childrenAges.length) {
+      newAges.length = childrenCountValue;
+    }
+    if (newAges.length !== childrenAges.length) {
+      setChildrenAges(newAges);
+    }
+  }, [childrenCountValue, childrenAges.length]);
+
+  const handleChildAgeChange = (index: number, age: number) => {
+    const newAges = [...childrenAges];
+    newAges[index] = age;
+    setChildrenAges(newAges);
+  };
 
   const getBasePrice = () => {
     if (selectedCityOption) {
@@ -118,6 +143,7 @@ export default function Booking() {
   };
 
   const currentPrice = getCurrentPrice();
+  const totalPassengers = adultsCount + childrenCountValue;
 
   const getRoomTypeName = (type: string) => {
     switch (type) {
@@ -151,12 +177,17 @@ export default function Booking() {
   }
 
   const onSubmit = (data: BookingFormValues) => {
+    const childrenAgesStr = childrenAges.length > 0 ? childrenAges.join(',') : undefined;
+    
     bookingMutation.mutate({
       tripId,
       customerName: data.fullName,
       nationalId: data.nationalId,
       phone: data.phone,
-      passengersCount: data.passengers,
+      passengersCount: data.adultsCount + data.childrenCount,
+      adultsCount: data.adultsCount,
+      childrenCount: data.childrenCount,
+      childrenAges: childrenAgesStr,
       departureCity: data.departureCity || trip.departureCity,
       roomType: data.roomType,
     }, {
@@ -170,6 +201,7 @@ export default function Booking() {
 
   if (isSuccess && bookingData) {
     const finalPrice = getCurrentPrice();
+    const totalPax = bookingData.adultsCount + bookingData.childrenCount;
 
     return (
       <Layout>
@@ -220,15 +252,33 @@ export default function Booking() {
                   <span className="font-medium">{bookingData.phone}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">عدد الركاب:</span>
-                  <span className="font-medium">{bookingData.passengers}</span>
+                  <span className="text-muted-foreground">عدد الكبار:</span>
+                  <span className="font-medium">{bookingData.adultsCount}</span>
+                </div>
+                {bookingData.childrenCount > 0 && (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">عدد الصغار:</span>
+                      <span className="font-medium">{bookingData.childrenCount}</span>
+                    </div>
+                    {childrenAges.length > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">أعمار الصغار:</span>
+                        <span className="font-medium">{childrenAges.join('، ')} سنة</span>
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">إجمالي الركاب:</span>
+                  <span className="font-medium">{totalPax}</span>
                 </div>
               </div>
 
               {trip.showPrice && (
                 <div className="flex justify-between items-center pt-4 border-t">
                   <span className="text-lg font-bold">الإجمالي:</span>
-                  <span className="text-2xl font-bold text-secondary">{finalPrice * bookingData.passengers} ر.س</span>
+                  <span className="text-2xl font-bold text-secondary">{finalPrice * totalPax} ر.س</span>
                 </div>
               )}
 
@@ -280,6 +330,10 @@ export default function Booking() {
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <Bed className="w-4 h-4 text-secondary" />
                       <span>{getRoomTypeName(selectedRoomType)}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                      <Users className="w-4 h-4 text-secondary" />
+                      <span>{adultsCount} كبار{childrenCountValue > 0 ? ` + ${childrenCountValue} صغار` : ''}</span>
                     </div>
                   </div>
                   
@@ -439,27 +493,86 @@ export default function Booking() {
                             </FormItem>
                           )}
                         />
+                      </div>
 
-                        <FormField
-                          control={form.control}
-                          name="passengers"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>عدد الركاب</FormLabel>
-                              <FormControl>
-                                <Input type="number" min="1" max="10" {...field} data-testid="input-passengers" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                      {/* Passengers Section */}
+                      <div className="bg-muted/30 p-4 rounded-lg space-y-4">
+                        <h4 className="font-bold text-primary flex items-center gap-2">
+                          <Users className="w-5 h-5" />
+                          عدد الركاب
+                        </h4>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="adultsCount"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <Users className="w-4 h-4" />
+                                  عدد الكبار (12 سنة فأكثر)
+                                </FormLabel>
+                                <FormControl>
+                                  <Input type="number" min="1" max="10" {...field} data-testid="input-adults-count" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="childrenCount"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <Baby className="w-4 h-4" />
+                                  عدد الصغار (أقل من 12 سنة)
+                                </FormLabel>
+                                <FormControl>
+                                  <Input type="number" min="0" max="10" {...field} data-testid="input-children-count" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        {/* Children Ages */}
+                        {childrenCountValue > 0 && (
+                          <div className="space-y-3 pt-2">
+                            <Label className="text-sm font-medium">أعمار الصغار</Label>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                              {Array.from({ length: childrenCountValue }).map((_, index) => (
+                                <div key={index} className="space-y-1">
+                                  <Label className="text-xs text-muted-foreground">طفل {index + 1}</Label>
+                                  <Select 
+                                    value={childrenAges[index]?.toString() || "0"}
+                                    onValueChange={(value) => handleChildAgeChange(index, parseInt(value))}
+                                  >
+                                    <SelectTrigger data-testid={`select-child-age-${index}`}>
+                                      <SelectValue placeholder="العمر" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {Array.from({ length: 12 }).map((_, age) => (
+                                        <SelectItem key={age} value={age.toString()}>
+                                          {age === 0 ? 'أقل من سنة' : `${age} سنة`}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {trip.showPrice && (
                         <div className="bg-primary/5 p-4 rounded-lg flex justify-between items-center mt-6">
                           <span className="text-lg font-bold">المبلغ الإجمالي المتوقع:</span>
                           <span className="text-3xl font-bold text-secondary">
-                            {(form.watch("passengers") || 1) * currentPrice} ر.س
+                            {totalPassengers * currentPrice} ر.س
                           </span>
                         </div>
                       )}

@@ -1193,7 +1193,8 @@ export default function AdminDashboard() {
                           <TableHead className="text-right">اسم العميل</TableHead>
                           <TableHead className="text-right">الرحلة</TableHead>
                           <TableHead className="text-right">رقم الجوال</TableHead>
-                          <TableHead className="text-right">عدد الركاب</TableHead>
+                          <TableHead className="text-right">الركاب</TableHead>
+                          <TableHead className="text-right">نوع الغرفة</TableHead>
                           <TableHead className="text-right">الحالة</TableHead>
                           <TableHead className="text-right">تحديث الحالة</TableHead>
                           <TableHead className="text-right">إجراءات</TableHead>
@@ -1208,7 +1209,26 @@ export default function AdminDashboard() {
                             {getTripName(booking.tripId)}
                           </TableCell>
                           <TableCell>{booking.phone}</TableCell>
-                          <TableCell>{booking.passengersCount}</TableCell>
+                          <TableCell>
+                            <div className="text-sm">
+                              <span>{booking.adultsCount} كبار</span>
+                              {booking.childrenCount > 0 && (
+                                <span className="text-muted-foreground"> + {booking.childrenCount} صغار</span>
+                              )}
+                              {booking.childrenAges && (
+                                <div className="text-xs text-muted-foreground">
+                                  أعمار: {booking.childrenAges.split(',').join('، ')} سنة
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">
+                              {booking.roomType === 'shared' ? 'مشتركة' : 
+                               booking.roomType === 'private_double' ? 'ثنائية خاصة' : 
+                               booking.roomType === 'private_triple' ? 'ثلاثية خاصة' : 'مشتركة'}
+                            </Badge>
+                          </TableCell>
                           <TableCell>
                             <Badge variant={
                               booking.status === 'confirmed' ? 'default' : 
