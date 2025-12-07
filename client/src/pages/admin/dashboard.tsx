@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -276,6 +276,23 @@ export default function AdminDashboard() {
     queryKey: ['company-info'],
     queryFn: api.companyInfo.get,
   });
+
+  useEffect(() => {
+    if (companyInfo) {
+      setCompanyInfoForm({
+        phone1: companyInfo.phone1 || "",
+        phone2: companyInfo.phone2 || "",
+        email1: companyInfo.email1 || "",
+        email2: companyInfo.email2 || "",
+        address: companyInfo.address || "",
+        city: companyInfo.city || "",
+        workHoursWeekdays: companyInfo.workHoursWeekdays || "",
+        workHoursFriday: companyInfo.workHoursFriday || "",
+        mapUrl: companyInfo.mapUrl || "",
+        whatsapp: companyInfo.whatsapp || "",
+      });
+    }
+  }, [companyInfo]);
 
   const updateReadStatusMutation = useMutation({
     mutationFn: ({ id, isRead }: { id: number; isRead: boolean }) =>
@@ -3089,16 +3106,16 @@ export default function AdminDashboard() {
                   <form onSubmit={(e) => {
                     e.preventDefault();
                     updateCompanyInfoMutation.mutate({
-                      phone1: companyInfoForm.phone1 || companyInfo?.phone1 || "",
-                      phone2: companyInfoForm.phone2 || companyInfo?.phone2 || null,
-                      email1: companyInfoForm.email1 || companyInfo?.email1 || "",
-                      email2: companyInfoForm.email2 || companyInfo?.email2 || null,
-                      address: companyInfoForm.address || companyInfo?.address || "",
-                      city: companyInfoForm.city || companyInfo?.city || "",
-                      workHoursWeekdays: companyInfoForm.workHoursWeekdays || companyInfo?.workHoursWeekdays || "",
-                      workHoursFriday: companyInfoForm.workHoursFriday || companyInfo?.workHoursFriday || null,
-                      mapUrl: companyInfoForm.mapUrl || companyInfo?.mapUrl || null,
-                      whatsapp: companyInfoForm.whatsapp || companyInfo?.whatsapp || null,
+                      phone1: companyInfoForm.phone1,
+                      phone2: companyInfoForm.phone2 || null,
+                      email1: companyInfoForm.email1,
+                      email2: companyInfoForm.email2 || null,
+                      address: companyInfoForm.address,
+                      city: companyInfoForm.city,
+                      workHoursWeekdays: companyInfoForm.workHoursWeekdays,
+                      workHoursFriday: companyInfoForm.workHoursFriday || null,
+                      mapUrl: companyInfoForm.mapUrl || null,
+                      whatsapp: companyInfoForm.whatsapp || null,
                     });
                   }} className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -3106,7 +3123,7 @@ export default function AdminDashboard() {
                         <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الهاتف الأول *</Label>
                         <Input 
                           placeholder="مثال: 0507778888"
-                          defaultValue={companyInfo?.phone1 || ""}
+                          value={companyInfoForm.phone1}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, phone1: e.target.value }))}
                           data-testid="input-company-phone1"
                         />
@@ -3115,7 +3132,7 @@ export default function AdminDashboard() {
                         <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الهاتف الثاني</Label>
                         <Input 
                           placeholder="اختياري"
-                          defaultValue={companyInfo?.phone2 || ""}
+                          value={companyInfoForm.phone2}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, phone2: e.target.value }))}
                           data-testid="input-company-phone2"
                         />
@@ -3125,7 +3142,7 @@ export default function AdminDashboard() {
                         <Input 
                           type="email"
                           placeholder="مثال: info@company.com"
-                          defaultValue={companyInfo?.email1 || ""}
+                          value={companyInfoForm.email1}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, email1: e.target.value }))}
                           data-testid="input-company-email1"
                         />
@@ -3135,7 +3152,7 @@ export default function AdminDashboard() {
                         <Input 
                           type="email"
                           placeholder="اختياري"
-                          defaultValue={companyInfo?.email2 || ""}
+                          value={companyInfoForm.email2}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, email2: e.target.value }))}
                           data-testid="input-company-email2"
                         />
@@ -3144,7 +3161,7 @@ export default function AdminDashboard() {
                         <Label className="flex items-center gap-2"><MapPin className="w-4 h-4" /> العنوان *</Label>
                         <Input 
                           placeholder="عنوان المكتب"
-                          defaultValue={companyInfo?.address || ""}
+                          value={companyInfoForm.address}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, address: e.target.value }))}
                           data-testid="input-company-address"
                         />
@@ -3153,7 +3170,7 @@ export default function AdminDashboard() {
                         <Label className="flex items-center gap-2"><MapPin className="w-4 h-4" /> المدينة *</Label>
                         <Input 
                           placeholder="اسم المدينة"
-                          defaultValue={companyInfo?.city || ""}
+                          value={companyInfoForm.city}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, city: e.target.value }))}
                           data-testid="input-company-city"
                         />
@@ -3162,7 +3179,7 @@ export default function AdminDashboard() {
                         <Label className="flex items-center gap-2"><Clock className="w-4 h-4" /> ساعات العمل (السبت - الخميس) *</Label>
                         <Input 
                           placeholder="مثال: 9:00 ص - 10:00 م"
-                          defaultValue={companyInfo?.workHoursWeekdays || ""}
+                          value={companyInfoForm.workHoursWeekdays}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, workHoursWeekdays: e.target.value }))}
                           data-testid="input-company-hours-weekdays"
                         />
@@ -3171,7 +3188,7 @@ export default function AdminDashboard() {
                         <Label className="flex items-center gap-2"><Clock className="w-4 h-4" /> ساعات العمل (الجمعة)</Label>
                         <Input 
                           placeholder="مثال: 4:00 م - 10:00 م"
-                          defaultValue={companyInfo?.workHoursFriday || ""}
+                          value={companyInfoForm.workHoursFriday}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, workHoursFriday: e.target.value }))}
                           data-testid="input-company-hours-friday"
                         />
@@ -3181,7 +3198,7 @@ export default function AdminDashboard() {
                         <Input 
                           type="url"
                           placeholder="رابط الموقع على خرائط جوجل"
-                          defaultValue={companyInfo?.mapUrl || ""}
+                          value={companyInfoForm.mapUrl}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, mapUrl: e.target.value }))}
                           data-testid="input-company-map"
                         />
@@ -3190,7 +3207,7 @@ export default function AdminDashboard() {
                         <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الواتساب</Label>
                         <Input 
                           placeholder="مثال: 966507778888"
-                          defaultValue={companyInfo?.whatsapp || ""}
+                          value={companyInfoForm.whatsapp}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, whatsapp: e.target.value }))}
                           data-testid="input-company-whatsapp"
                         />
@@ -3198,7 +3215,7 @@ export default function AdminDashboard() {
                     </div>
                     <Button 
                       type="submit"
-                      disabled={updateCompanyInfoMutation.isPending}
+                      disabled={updateCompanyInfoMutation.isPending || !companyInfo}
                       className="gap-2"
                       data-testid="button-save-company-info"
                     >
