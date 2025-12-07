@@ -45,6 +45,7 @@ export default function Booking() {
   const { toast } = useToast();
   const [isSuccess, setIsSuccess] = useState(false);
   const [bookingData, setBookingData] = useState<BookingFormValues | null>(null);
+  const [confirmedPrice, setConfirmedPrice] = useState<number>(0);
   const [selectedCityOption, setSelectedCityOption] = useState<TripCityOption | null>(null);
   const [childrenAges, setChildrenAges] = useState<number[]>([]);
   const [additionalPassengers, setAdditionalPassengers] = useState<{ name: string; nationalId: string }[]>([]);
@@ -218,6 +219,7 @@ export default function Booking() {
       roomType: data.roomType,
     }, {
       onSuccess: () => {
+        setConfirmedPrice(currentPrice);
         setBookingData(data);
         setIsSuccess(true);
         window.scrollTo(0, 0);
@@ -226,7 +228,6 @@ export default function Booking() {
   };
 
   if (isSuccess && bookingData) {
-    const finalPrice = getCurrentPrice();
     const totalPax = bookingData.adultsCount + bookingData.childrenCount;
 
     return (
@@ -304,7 +305,7 @@ export default function Booking() {
               {trip.showPrice && (
                 <div className="flex justify-between items-center pt-4 border-t">
                   <span className="text-lg font-bold">الإجمالي:</span>
-                  <span className="text-2xl font-bold text-secondary">{finalPrice * totalPax} ر.س</span>
+                  <span className="text-2xl font-bold text-secondary">{confirmedPrice * totalPax} ر.س</span>
                 </div>
               )}
 
