@@ -127,6 +127,16 @@ type WhyChooseUs = {
   createdAt: string;
 };
 
+type Partner = {
+  id: number;
+  name: string;
+  description: string;
+  image: string;
+  type: 'success' | 'charity' | 'supporter';
+  order: number;
+  createdAt: string;
+};
+
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -266,6 +276,18 @@ export default function AdminDashboard() {
   });
   const [editingWhyChooseUs, setEditingWhyChooseUs] = useState<WhyChooseUs | null>(null);
 
+  // Partners state
+  const [partnerForm, setPartnerForm] = useState({
+    name: "",
+    description: "",
+    image: "",
+    type: "success" as 'success' | 'charity' | 'supporter',
+    order: "1",
+  });
+  const [editingPartner, setEditingPartner] = useState<Partner | null>(null);
+  const [uploadingPartnerImage, setUploadingPartnerImage] = useState(false);
+  const [uploadingEditPartnerImage, setUploadingEditPartnerImage] = useState(false);
+
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: api.bookings.getAll,
@@ -326,6 +348,11 @@ export default function AdminDashboard() {
   const { data: whyChooseUsItems, isLoading: whyChooseUsLoading } = useQuery({
     queryKey: ['why-choose-us'],
     queryFn: api.whyChooseUs.getAll,
+  });
+
+  const { data: partners, isLoading: partnersLoading } = useQuery({
+    queryKey: ['partners'],
+    queryFn: api.partners.getAll,
   });
 
   useEffect(() => {
@@ -721,6 +748,43 @@ export default function AdminDashboard() {
     },
   });
 
+  const createPartnerMutation = useMutation({
+    mutationFn: api.partners.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['partners'] });
+      toast({ title: "تمت إضافة الشريك بنجاح" });
+      setPartnerForm({ name: "", description: "", image: "", type: "success", order: "1" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة الشريك", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updatePartnerMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<{ name: string; description: string; image: string; type: 'success' | 'charity' | 'supporter'; order: number }> }) =>
+      api.partners.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['partners'] });
+      toast({ title: "تم تحديث الشريك بنجاح" });
+      setEditingPartner(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث الشريك", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deletePartnerMutation = useMutation({
+    mutationFn: api.partners.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['partners'] });
+      toast({ title: "تم حذف الشريك بنجاح" });
+      setDeleteConfirmId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف الشريك", description: error.message, variant: "destructive" });
+    },
+  });
+
   const createFeatureMutation = useMutation({
     mutationFn: ({ tripId, data }: { tripId: number; data: { name: string; icon?: string } }) =>
       api.tripFeatures.create(tripId, data),
@@ -1016,6 +1080,8 @@ export default function AdminDashboard() {
       deleteServiceMutation.mutate(deleteConfirmId.id);
     } else if (deleteConfirmId.type === 'whyChooseUs') {
       deleteWhyChooseUsMutation.mutate(deleteConfirmId.id);
+    } else if (deleteConfirmId.type === 'partner') {
+      deletePartnerMutation.mutate(deleteConfirmId.id);
     }
   };
 
@@ -3621,6 +3687,201 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
 
+          {/* Partners Tab */}
+          <TabsContent value="partners" className="space-y-6">
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  إضافة شريك جديد
+                </CardTitle>
+                <CardDescription>أضف شركاء النجاح والجمعيات الخيرية وأهل الخير الداعمين</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>اسم الشريك *</Label>
+                    <Input 
+                      placeholder="مثال: شركة الراجحي"
+                      value={partnerForm.name}
+                      onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
+                      data-testid="input-partner-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>نوع الشريك *</Label>
+                    <Select 
+                      value={partnerForm.type} 
+                      onValueChange={(val: 'success' | 'charity' | 'supporter') => setPartnerForm({ ...partnerForm, type: val })}
+                    >
+                      <SelectTrigger data-testid="select-partner-type">
+                        <SelectValue placeholder="اختر نوع الشريك" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="success">شركاء النجاح</SelectItem>
+                        <SelectItem value="charity">الجمعيات الخيرية</SelectItem>
+                        <SelectItem value="supporter">أهل الخير الداعمين</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label>وصف الشريك *</Label>
+                    <Input 
+                      placeholder="وصف مختصر للشريك ونوع الشراكة"
+                      value={partnerForm.description}
+                      onChange={(e) => setPartnerForm({ ...partnerForm, description: e.target.value })}
+                      data-testid="input-partner-description"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>صورة الشريك</Label>
+                    <div className="flex gap-2">
+                      <Input 
+                        type="file" 
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUploadingPartnerImage(true);
+                          try {
+                            const result = await api.upload(file);
+                            setPartnerForm({ ...partnerForm, image: result.url });
+                            toast({ title: "تم رفع الصورة بنجاح" });
+                          } catch (error: any) {
+                            toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+                          } finally {
+                            setUploadingPartnerImage(false);
+                          }
+                        }}
+                        disabled={uploadingPartnerImage}
+                        data-testid="input-partner-image"
+                      />
+                      {uploadingPartnerImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                    </div>
+                    {partnerForm.image && (
+                      <div className="mt-2">
+                        <img src={partnerForm.image} alt="معاينة" className="w-16 h-16 rounded-full object-cover" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الترتيب</Label>
+                    <Input 
+                      type="number"
+                      placeholder="1"
+                      value={partnerForm.order}
+                      onChange={(e) => setPartnerForm({ ...partnerForm, order: e.target.value })}
+                      data-testid="input-partner-order"
+                    />
+                  </div>
+                </div>
+                <Button 
+                  className="mt-4 gap-2"
+                  onClick={() => {
+                    if (!partnerForm.name.trim() || !partnerForm.description.trim()) {
+                      toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+                      return;
+                    }
+                    createPartnerMutation.mutate({
+                      name: partnerForm.name.trim(),
+                      description: partnerForm.description.trim(),
+                      image: partnerForm.image || "/placeholder-partner.jpg",
+                      type: partnerForm.type,
+                      order: parseInt(partnerForm.order) || 1,
+                    });
+                  }}
+                  disabled={createPartnerMutation.isPending}
+                  data-testid="button-add-partner"
+                >
+                  {createPartnerMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة الشريك
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle>الشركاء الحاليون</CardTitle>
+                <CardDescription>قائمة الشركاء المعروضة في الصفحة الرئيسية</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {partnersLoading ? (
+                  <div className="flex justify-center items-center py-10">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  </div>
+                ) : !partners || partners.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                    لا يوجد شركاء مضافين حالياً
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-16">الصورة</TableHead>
+                          <TableHead>الاسم</TableHead>
+                          <TableHead>النوع</TableHead>
+                          <TableHead className="max-w-xs">الوصف</TableHead>
+                          <TableHead className="w-20">الترتيب</TableHead>
+                          <TableHead className="w-24">إجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {partners.sort((a, b) => a.order - b.order).map((partner) => (
+                          <TableRow key={partner.id} data-testid={`row-partner-${partner.id}`}>
+                            <TableCell>
+                              <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100">
+                                {partner.image ? (
+                                  <img src={partner.image} alt={partner.name} className="w-full h-full object-cover" />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                                    <Image className="w-5 h-5" />
+                                  </div>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-medium">{partner.name}</TableCell>
+                            <TableCell>
+                              <Badge variant={partner.type === 'success' ? 'default' : partner.type === 'charity' ? 'secondary' : 'outline'}>
+                                {partner.type === 'success' ? 'شركاء النجاح' : partner.type === 'charity' ? 'الجمعيات الخيرية' : 'أهل الخير الداعمين'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="max-w-xs truncate">{partner.description}</TableCell>
+                            <TableCell>{partner.order}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setEditingPartner(partner)}
+                                  data-testid={`button-edit-partner-${partner.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'partner', id: partner.id })}
+                                  data-testid={`button-delete-partner-${partner.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           {/* Settings Tab */}
           <TabsContent value="settings">
             <Card className="border-none shadow-md">
@@ -4134,6 +4395,122 @@ export default function AdminDashboard() {
         </DialogContent>
       </Dialog>
 
+      {/* Edit Partner Dialog */}
+      <Dialog open={!!editingPartner} onOpenChange={(open) => {
+        if (!open) setEditingPartner(null);
+      }}>
+        <DialogContent dir="rtl" className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              تعديل الشريك
+            </DialogTitle>
+          </DialogHeader>
+          {editingPartner && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>اسم الشريك *</Label>
+                <Input 
+                  value={editingPartner.name}
+                  onChange={(e) => setEditingPartner({ ...editingPartner, name: e.target.value })}
+                  data-testid="input-edit-partner-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>نوع الشريك *</Label>
+                <Select 
+                  value={editingPartner.type} 
+                  onValueChange={(val: 'success' | 'charity' | 'supporter') => setEditingPartner({ ...editingPartner, type: val })}
+                >
+                  <SelectTrigger data-testid="select-edit-partner-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="success">شركاء النجاح</SelectItem>
+                    <SelectItem value="charity">الجمعيات الخيرية</SelectItem>
+                    <SelectItem value="supporter">أهل الخير الداعمين</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>وصف الشريك *</Label>
+                <Input 
+                  value={editingPartner.description}
+                  onChange={(e) => setEditingPartner({ ...editingPartner, description: e.target.value })}
+                  data-testid="input-edit-partner-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>صورة الشريك</Label>
+                <div className="flex gap-2 items-center">
+                  {editingPartner.image && (
+                    <img src={editingPartner.image} alt="الصورة الحالية" className="w-12 h-12 rounded-full object-cover" />
+                  )}
+                  <Input 
+                    type="file" 
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingEditPartnerImage(true);
+                      try {
+                        const result = await api.upload(file);
+                        setEditingPartner({ ...editingPartner, image: result.url });
+                        toast({ title: "تم رفع الصورة بنجاح" });
+                      } catch (error: any) {
+                        toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+                      } finally {
+                        setUploadingEditPartnerImage(false);
+                      }
+                    }}
+                    disabled={uploadingEditPartnerImage}
+                    data-testid="input-edit-partner-image"
+                  />
+                  {uploadingEditPartnerImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>الترتيب</Label>
+                <Input 
+                  type="number"
+                  value={editingPartner.order}
+                  onChange={(e) => setEditingPartner({ ...editingPartner, order: parseInt(e.target.value) || 1 })}
+                  data-testid="input-edit-partner-order"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingPartner(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              onClick={() => {
+                if (!editingPartner) return;
+                updatePartnerMutation.mutate({
+                  id: editingPartner.id,
+                  data: {
+                    name: editingPartner.name,
+                    description: editingPartner.description,
+                    image: editingPartner.image,
+                    type: editingPartner.type,
+                    order: editingPartner.order,
+                  },
+                });
+              }}
+              disabled={updatePartnerMutation.isPending}
+              data-testid="button-save-partner"
+            >
+              {updatePartnerMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "حفظ التغييرات"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Edit Fleet Dialog */}
       <Dialog open={!!editingFleet} onOpenChange={(open) => {
         if (!open) {
@@ -4481,10 +4858,10 @@ export default function AdminDashboard() {
             <Button 
               variant="destructive" 
               onClick={handleDelete}
-              disabled={deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending || deleteHotelMutation.isPending}
+              disabled={deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending || deleteHotelMutation.isPending || deletePartnerMutation.isPending}
               data-testid="button-confirm-delete"
             >
-              {(deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending || deleteHotelMutation.isPending) ? (
+              {(deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending || deleteHotelMutation.isPending || deletePartnerMutation.isPending) ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : "تأكيد الحذف"}
             </Button>
