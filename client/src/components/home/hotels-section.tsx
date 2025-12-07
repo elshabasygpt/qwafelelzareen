@@ -1,7 +1,43 @@
 import hotelImage from "@assets/stock_images/luxury_hotel_room_in_54ed2721.jpg";
 import { Star, MapPin } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+const defaultHotels = [
+  { 
+    id: 1, 
+    name: "سويس أوتيل المقام", 
+    city: "مكة المكرمة", 
+    distanceToHaram: "وقف الملك عبدالعزيز",
+    stars: 5, 
+    images: [hotelImage] 
+  },
+  { 
+    id: 2, 
+    name: "بولمان زمزم", 
+    city: "المدينة المنورة", 
+    distanceToHaram: "المنطقة المركزية",
+    stars: 5, 
+    images: ["https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80"] 
+  },
+  { 
+    id: 3, 
+    name: "هيلتون مكة", 
+    city: "مكة المكرمة", 
+    distanceToHaram: "جبل عمر",
+    stars: 5, 
+    images: ["https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&q=80"] 
+  },
+];
 
 export function HotelsSection() {
+  const { data: hotelsData } = useQuery({
+    queryKey: ['hotels'],
+    queryFn: api.hotels.getAll,
+  });
+
+  const hotels = hotelsData && hotelsData.length > 0 ? hotelsData : defaultHotels;
+
   return (
     <section className="py-20 bg-white">
       <div className="container mx-auto px-4">
@@ -11,24 +47,15 @@ export function HotelsSection() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          <HotelCard 
-            image={hotelImage}
-            name="سويس أوتيل المقام"
-            location="مكة المكرمة - وقف الملك عبدالعزيز"
-            stars={5}
-          />
-          <HotelCard 
-            image="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80"
-            name="بولمان زمزم"
-            location="المدينة المنورة - المنطقة المركزية"
-            stars={5}
-          />
-          <HotelCard 
-            image="https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&q=80"
-            name="هيلتون مكة"
-            location="مكة المكرمة - جبل عمر"
-            stars={5}
-          />
+          {hotels.map((hotel) => (
+            <HotelCard 
+              key={hotel.id}
+              image={hotel.images && hotel.images.length > 0 ? hotel.images[0] : hotelImage}
+              name={hotel.name}
+              location={`${hotel.city}${hotel.distanceToHaram ? ` - ${hotel.distanceToHaram}` : ''}`}
+              stars={hotel.stars}
+            />
+          ))}
         </div>
       </div>
     </section>
