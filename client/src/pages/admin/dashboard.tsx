@@ -49,6 +49,17 @@ type TripCityOption = {
   price: string;
 };
 
+type Fleet = {
+  id: number;
+  name: string;
+  type: 'company' | 'private';
+  description: string;
+  features: string[];
+  image: string;
+  videoUrl: string | null;
+  createdAt: string;
+};
+
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -93,6 +104,21 @@ export default function AdminDashboard() {
   const [departureCityName, setDepartureCityName] = useState("");
   const [editingCity, setEditingCity] = useState<{ id: number; name: string } | null>(null);
   const [deletingCityId, setDeletingCityId] = useState<number | null>(null);
+  
+  // Fleet state
+  const [fleetForm, setFleetForm] = useState({
+    name: "",
+    type: "company" as 'company' | 'private',
+    description: "",
+    features: [] as string[],
+    image: "",
+    videoUrl: "",
+  });
+  const [newFleetFeature, setNewFleetFeature] = useState("");
+  const [editingFleet, setEditingFleet] = useState<Fleet | null>(null);
+  const [uploadingFleetImage, setUploadingFleetImage] = useState(false);
+  const [uploadingEditFleetImage, setUploadingEditFleetImage] = useState(false);
+  const [editFleetNewFeature, setEditFleetNewFeature] = useState("");
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
@@ -124,6 +150,11 @@ export default function AdminDashboard() {
   const { data: departureCities, isLoading: departureCitiesLoading } = useQuery({
     queryKey: ['departure-cities'],
     queryFn: api.departureCities.getAll,
+  });
+
+  const { data: fleetItems, isLoading: fleetLoading } = useQuery({
+    queryKey: ['fleet'],
+    queryFn: api.fleet.getAll,
   });
 
   const createDepartureCityMutation = useMutation({
@@ -405,6 +436,42 @@ export default function AdminDashboard() {
     },
   });
 
+  const createFleetMutation = useMutation({
+    mutationFn: api.fleet.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      toast({ title: "تمت إضافة عنصر الأسطول بنجاح" });
+      setFleetForm({ name: "", type: "company", description: "", features: [], image: "", videoUrl: "" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة عنصر الأسطول", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateFleetMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<Fleet> }) => api.fleet.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      toast({ title: "تم تحديث عنصر الأسطول بنجاح" });
+      setEditingFleet(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث عنصر الأسطول", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteFleetMutation = useMutation({
+    mutationFn: api.fleet.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      toast({ title: "تم حذف عنصر الأسطول بنجاح" });
+      setDeleteConfirmId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف عنصر الأسطول", description: error.message, variant: "destructive" });
+    },
+  });
+
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => {
@@ -490,7 +557,89 @@ export default function AdminDashboard() {
       deleteBookingMutation.mutate(deleteConfirmId.id);
     } else if (deleteConfirmId.type === 'contact') {
       deleteContactMutation.mutate(deleteConfirmId.id);
+    } else if (deleteConfirmId.type === 'fleet') {
+      deleteFleetMutation.mutate(deleteConfirmId.id);
     }
+  };
+
+  const handleFleetImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (isEdit) {
+      setUploadingEditFleetImage(true);
+    } else {
+      setUploadingFleetImage(true);
+    }
+    
+    try {
+      const result = await api.upload(file);
+      if (isEdit && editingFleet) {
+        setEditingFleet({ ...editingFleet, image: result.url });
+      } else {
+        setFleetForm({ ...fleetForm, image: result.url });
+      }
+      toast({ title: "تم رفع الصورة بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+    } finally {
+      if (isEdit) {
+        setUploadingEditFleetImage(false);
+      } else {
+        setUploadingFleetImage(false);
+      }
+    }
+  };
+
+  const handleAddFleetFeature = () => {
+    if (!newFleetFeature.trim()) return;
+    setFleetForm({ ...fleetForm, features: [...fleetForm.features, newFleetFeature.trim()] });
+    setNewFleetFeature("");
+  };
+
+  const handleRemoveFleetFeature = (index: number) => {
+    setFleetForm({ ...fleetForm, features: fleetForm.features.filter((_, i) => i !== index) });
+  };
+
+  const handleAddEditFleetFeature = () => {
+    if (!editFleetNewFeature.trim() || !editingFleet) return;
+    setEditingFleet({ ...editingFleet, features: [...editingFleet.features, editFleetNewFeature.trim()] });
+    setEditFleetNewFeature("");
+  };
+
+  const handleRemoveEditFleetFeature = (index: number) => {
+    if (!editingFleet) return;
+    setEditingFleet({ ...editingFleet, features: editingFleet.features.filter((_, i) => i !== index) });
+  };
+
+  const handleCreateFleet = () => {
+    if (!fleetForm.name || !fleetForm.description) {
+      toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+      return;
+    }
+    createFleetMutation.mutate({
+      name: fleetForm.name,
+      type: fleetForm.type,
+      description: fleetForm.description,
+      features: fleetForm.features,
+      image: fleetForm.image || "/placeholder-bus.jpg",
+      videoUrl: fleetForm.videoUrl || undefined,
+    });
+  };
+
+  const handleUpdateFleet = () => {
+    if (!editingFleet) return;
+    updateFleetMutation.mutate({
+      id: editingFleet.id,
+      data: {
+        name: editingFleet.name,
+        type: editingFleet.type,
+        description: editingFleet.description,
+        features: editingFleet.features,
+        image: editingFleet.image,
+        videoUrl: editingFleet.videoUrl,
+      },
+    });
   };
 
   const getCityName = (city: string) => {
@@ -592,11 +741,12 @@ export default function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs defaultValue="trips" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 max-w-[800px]">
+          <TabsList className="grid w-full grid-cols-5 max-w-[1000px]">
             <TabsTrigger value="trips" data-testid="tab-trips">إدارة الرحلات</TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">إدارة الحجوزات</TabsTrigger>
             <TabsTrigger value="contacts" data-testid="tab-contacts">رسائل التواصل</TabsTrigger>
             <TabsTrigger value="cities" data-testid="tab-cities">مدن المغادرة</TabsTrigger>
+            <TabsTrigger value="fleet" data-testid="tab-fleet">الأسطول</TabsTrigger>
           </TabsList>
 
           {/* Trips Management Tab */}
@@ -1506,8 +1656,339 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Fleet Management Tab */}
+          <TabsContent value="fleet" className="space-y-6">
+            {/* Add New Fleet Form */}
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  إضافة عنصر أسطول جديد
+                </CardTitle>
+                <CardDescription>أدخل تفاصيل الحافلة أو المركبة الجديدة</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>اسم المركبة</Label>
+                    <Input 
+                      placeholder="مثال: حافلة الجوف، مرسيدس VIP" 
+                      value={fleetForm.name}
+                      onChange={(e) => setFleetForm({ ...fleetForm, name: e.target.value })}
+                      data-testid="input-fleet-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>نوع المركبة</Label>
+                    <Select 
+                      value={fleetForm.type} 
+                      onValueChange={(val: 'company' | 'private') => setFleetForm({ ...fleetForm, type: val })}
+                    >
+                      <SelectTrigger data-testid="select-fleet-type">
+                        <SelectValue placeholder="اختر النوع" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="company">شركات النقل</SelectItem>
+                        <SelectItem value="private">خاص VIP</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>الوصف</Label>
+                  <Input 
+                    placeholder="وصف المركبة ومميزاتها" 
+                    value={fleetForm.description}
+                    onChange={(e) => setFleetForm({ ...fleetForm, description: e.target.value })}
+                    data-testid="input-fleet-description"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>رابط فيديو يوتيوب (اختياري)</Label>
+                  <Input 
+                    type="url"
+                    placeholder="https://www.youtube.com/embed/..." 
+                    value={fleetForm.videoUrl}
+                    onChange={(e) => setFleetForm({ ...fleetForm, videoUrl: e.target.value })}
+                    data-testid="input-fleet-video"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>المميزات</Label>
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="أضف ميزة جديدة" 
+                      value={newFleetFeature}
+                      onChange={(e) => setNewFleetFeature(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && handleAddFleetFeature()}
+                      data-testid="input-fleet-feature"
+                    />
+                    <Button type="button" onClick={handleAddFleetFeature} data-testid="button-add-fleet-feature">
+                      <PlusCircle className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  {fleetForm.features.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {fleetForm.features.map((feature, index) => (
+                        <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
+                          {feature}
+                          <button 
+                            onClick={() => handleRemoveFleetFeature(index)}
+                            className="hover:text-destructive"
+                            data-testid={`button-remove-fleet-feature-${index}`}
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label>صورة المركبة</Label>
+                  <div className="flex items-center gap-4">
+                    <Input 
+                      type="file" 
+                      accept="image/*"
+                      onChange={(e) => handleFleetImageUpload(e)}
+                      disabled={uploadingFleetImage}
+                      data-testid="input-fleet-image"
+                    />
+                    {uploadingFleetImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                    {fleetForm.image && (
+                      <img src={fleetForm.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                    )}
+                  </div>
+                </div>
+                <Button 
+                  onClick={handleCreateFleet}
+                  disabled={createFleetMutation.isPending || !fleetForm.name || !fleetForm.description}
+                  className="w-full gap-2"
+                  data-testid="button-create-fleet"
+                >
+                  {createFleetMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة عنصر الأسطول
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Fleet List */}
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle>عناصر الأسطول</CardTitle>
+                <CardDescription>عرض وإدارة الحافلات والمركبات</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {fleetLoading ? (
+                  <div className="flex justify-center items-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    <span className="mr-3 text-lg">جاري تحميل الأسطول...</span>
+                  </div>
+                ) : !fleetItems || fleetItems.length === 0 ? (
+                  <div className="text-center py-20 text-muted-foreground">
+                    <Bus className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg">لا توجد عناصر في الأسطول حالياً</p>
+                  </div>
+                ) : (
+                  <div className="rounded-md border overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right w-20">الصورة</TableHead>
+                          <TableHead className="text-right">الاسم</TableHead>
+                          <TableHead className="text-right">النوع</TableHead>
+                          <TableHead className="text-right">المميزات</TableHead>
+                          <TableHead className="text-right w-32">إجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {fleetItems.map((item: Fleet) => (
+                          <TableRow key={item.id} data-testid={`row-fleet-${item.id}`}>
+                            <TableCell>
+                              {item.image ? (
+                                <img src={item.image} alt={item.name} className="w-16 h-12 object-cover rounded" />
+                              ) : (
+                                <div className="w-16 h-12 bg-muted rounded flex items-center justify-center">
+                                  <Bus className="w-6 h-6 text-muted-foreground" />
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-medium">{item.name}</TableCell>
+                            <TableCell>
+                              <Badge variant={item.type === 'company' ? 'default' : 'secondary'}>
+                                {item.type === 'company' ? 'شركات النقل' : 'خاص VIP'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-1">
+                                {item.features.slice(0, 3).map((f, i) => (
+                                  <Badge key={i} variant="outline" className="text-xs">{f}</Badge>
+                                ))}
+                                {item.features.length > 3 && (
+                                  <Badge variant="outline" className="text-xs">+{item.features.length - 3}</Badge>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setEditingFleet(item)}
+                                  data-testid={`button-edit-fleet-${item.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'fleet', id: item.id })}
+                                  data-testid={`button-delete-fleet-${item.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </main>
+
+      {/* Edit Fleet Dialog */}
+      <Dialog open={!!editingFleet} onOpenChange={(open) => {
+        if (!open) {
+          setEditingFleet(null);
+          setEditFleetNewFeature("");
+        }
+      }}>
+        <DialogContent dir="rtl" className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              تعديل عنصر الأسطول
+            </DialogTitle>
+          </DialogHeader>
+          {editingFleet && (
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>اسم المركبة</Label>
+                  <Input 
+                    value={editingFleet.name}
+                    onChange={(e) => setEditingFleet({ ...editingFleet, name: e.target.value })}
+                    data-testid="input-edit-fleet-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>نوع المركبة</Label>
+                  <Select 
+                    value={editingFleet.type} 
+                    onValueChange={(val: 'company' | 'private') => setEditingFleet({ ...editingFleet, type: val })}
+                  >
+                    <SelectTrigger data-testid="select-edit-fleet-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="company">شركات النقل</SelectItem>
+                      <SelectItem value="private">خاص VIP</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>الوصف</Label>
+                <Input 
+                  value={editingFleet.description}
+                  onChange={(e) => setEditingFleet({ ...editingFleet, description: e.target.value })}
+                  data-testid="input-edit-fleet-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>رابط فيديو يوتيوب (اختياري)</Label>
+                <Input 
+                  type="url"
+                  value={editingFleet.videoUrl || ""}
+                  onChange={(e) => setEditingFleet({ ...editingFleet, videoUrl: e.target.value || null })}
+                  data-testid="input-edit-fleet-video"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>المميزات</Label>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="أضف ميزة جديدة" 
+                    value={editFleetNewFeature}
+                    onChange={(e) => setEditFleetNewFeature(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleAddEditFleetFeature()}
+                    data-testid="input-edit-fleet-feature"
+                  />
+                  <Button type="button" onClick={handleAddEditFleetFeature} data-testid="button-add-edit-fleet-feature">
+                    <PlusCircle className="w-4 h-4" />
+                  </Button>
+                </div>
+                {editingFleet.features.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {editingFleet.features.map((feature, index) => (
+                      <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
+                        {feature}
+                        <button 
+                          onClick={() => handleRemoveEditFleetFeature(index)}
+                          className="hover:text-destructive"
+                          data-testid={`button-remove-edit-fleet-feature-${index}`}
+                        >
+                          ×
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>صورة المركبة</Label>
+                <div className="flex items-center gap-4">
+                  <Input 
+                    type="file" 
+                    accept="image/*"
+                    onChange={(e) => handleFleetImageUpload(e, true)}
+                    disabled={uploadingEditFleetImage}
+                    data-testid="input-edit-fleet-image"
+                  />
+                  {uploadingEditFleetImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                  {editingFleet.image && (
+                    <img src={editingFleet.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setEditingFleet(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              onClick={handleUpdateFleet}
+              disabled={updateFleetMutation.isPending}
+              data-testid="button-save-fleet"
+            >
+              {updateFleetMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : "حفظ التغييرات"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete City Confirmation Dialog */}
       <Dialog open={!!deletingCityId} onOpenChange={(open) => !open && setDeletingCityId(null)}>
@@ -1552,10 +2033,10 @@ export default function AdminDashboard() {
             <Button 
               variant="destructive" 
               onClick={handleDelete}
-              disabled={deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending}
+              disabled={deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending}
               data-testid="button-confirm-delete"
             >
-              {(deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending) ? (
+              {(deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending) ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : "تأكيد الحذف"}
             </Button>

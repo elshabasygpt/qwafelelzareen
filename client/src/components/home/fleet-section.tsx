@@ -2,13 +2,53 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { FLEET_DATA } from "@/lib/mock-data";
-import { Wifi, MonitorPlay, Armchair, Coffee, Bus, Crown, CheckCircle2, PlayCircle } from "lucide-react";
+import { Wifi, MonitorPlay, Armchair, Coffee, Bus, Crown, CheckCircle2, PlayCircle, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+type FleetItem = {
+  id: number;
+  name: string;
+  type: 'company' | 'private';
+  description: string;
+  features: string[];
+  image: string;
+  videoUrl: string | null;
+  createdAt: string;
+};
 
 export function FleetSection() {
-  const companyBuses = FLEET_DATA.filter(item => item.type === 'company');
-  const privateBuses = FLEET_DATA.filter(item => item.type === 'private');
+  const { data: fleetItems, isLoading } = useQuery({
+    queryKey: ['fleet'],
+    queryFn: api.fleet.getAll,
+  });
+
+  const companyBuses = fleetItems?.filter((item: FleetItem) => item.type === 'company') || [];
+  const privateBuses = fleetItems?.filter((item: FleetItem) => item.type === 'private') || [];
+
+  if (isLoading) {
+    return (
+      <section className="py-20 bg-slate-50 overflow-hidden">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold font-serif text-primary mb-4">أسطولنا الحديث والمجهز</h2>
+            <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
+              نقدم خيارات متنوعة من الحافلات التي تلبي كافة احتياجاتكم، من حافلات الشركات الكبرى إلى الخيارات الخاصة الفاخرة.
+            </p>
+          </div>
+          <div className="flex justify-center items-center py-20">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <span className="mr-3 text-lg">جاري تحميل الأسطول...</span>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (!fleetItems || fleetItems.length === 0) {
+    return null;
+  }
 
   return (
     <section className="py-20 bg-slate-50 overflow-hidden">
@@ -35,15 +75,29 @@ export function FleetSection() {
           </div>
 
           <TabsContent value="company" className="space-y-8">
-            {companyBuses.map((bus) => (
-              <FleetCard key={bus.id} bus={bus} />
-            ))}
+            {companyBuses.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <Bus className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p>لا توجد حافلات شركات حالياً</p>
+              </div>
+            ) : (
+              companyBuses.map((bus: FleetItem) => (
+                <FleetCard key={bus.id} bus={bus} />
+              ))
+            )}
           </TabsContent>
 
           <TabsContent value="private" className="space-y-8">
-            {privateBuses.map((bus) => (
-              <FleetCard key={bus.id} bus={bus} />
-            ))}
+            {privateBuses.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <Crown className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p>لا توجد حافلات خاصة VIP حالياً</p>
+              </div>
+            ) : (
+              privateBuses.map((bus: FleetItem) => (
+                <FleetCard key={bus.id} bus={bus} />
+              ))
+            )}
           </TabsContent>
         </Tabs>
       </div>
@@ -51,13 +105,13 @@ export function FleetSection() {
   );
 }
 
-function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
+function FleetCard({ bus }: { bus: FleetItem }) {
   return (
-    <Card className="overflow-hidden border-none shadow-lg bg-white group hover:shadow-xl transition-shadow duration-300">
+    <Card className="overflow-hidden border-none shadow-lg bg-white group hover:shadow-xl transition-shadow duration-300" data-testid={`card-fleet-${bus.id}`}>
       <div className="flex flex-col lg:flex-row">
         <div className="lg:w-2/5 relative h-64 lg:h-auto">
           <img 
-            src={bus.image} 
+            src={bus.image || '/placeholder-bus.jpg'} 
             alt={bus.name} 
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
