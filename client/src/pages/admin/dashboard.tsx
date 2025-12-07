@@ -55,7 +55,7 @@ type Fleet = {
   type: 'company' | 'private';
   description: string;
   features: string[];
-  image: string;
+  images: string[];
   videoUrl: string | null;
   createdAt: string;
 };
@@ -111,7 +111,7 @@ export default function AdminDashboard() {
     type: "company" as 'company' | 'private',
     description: "",
     features: [] as string[],
-    image: "",
+    images: [] as string[],
     videoUrl: "",
   });
   const [newFleetFeature, setNewFleetFeature] = useState("");
@@ -441,7 +441,7 @@ export default function AdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['fleet'] });
       toast({ title: "تمت إضافة عنصر الأسطول بنجاح" });
-      setFleetForm({ name: "", type: "company", description: "", features: [], image: "", videoUrl: "" });
+      setFleetForm({ name: "", type: "company", description: "", features: [], images: [], videoUrl: "" });
     },
     onError: (error: Error) => {
       toast({ title: "خطأ في إضافة عنصر الأسطول", description: error.message, variant: "destructive" });
@@ -575,9 +575,9 @@ export default function AdminDashboard() {
     try {
       const result = await api.upload(file);
       if (isEdit && editingFleet) {
-        setEditingFleet({ ...editingFleet, image: result.url });
+        setEditingFleet({ ...editingFleet, images: [...editingFleet.images, result.url] });
       } else {
-        setFleetForm({ ...fleetForm, image: result.url });
+        setFleetForm({ ...fleetForm, images: [...fleetForm.images, result.url] });
       }
       toast({ title: "تم رفع الصورة بنجاح" });
     } catch (error: any) {
@@ -588,6 +588,14 @@ export default function AdminDashboard() {
       } else {
         setUploadingFleetImage(false);
       }
+    }
+  };
+
+  const handleRemoveFleetImage = (index: number, isEdit = false) => {
+    if (isEdit && editingFleet) {
+      setEditingFleet({ ...editingFleet, images: editingFleet.images.filter((_, i) => i !== index) });
+    } else {
+      setFleetForm({ ...fleetForm, images: fleetForm.images.filter((_, i) => i !== index) });
     }
   };
 
@@ -622,7 +630,7 @@ export default function AdminDashboard() {
       type: fleetForm.type,
       description: fleetForm.description,
       features: fleetForm.features,
-      image: fleetForm.image || "/placeholder-bus.jpg",
+      images: fleetForm.images.length > 0 ? fleetForm.images : ["/placeholder-bus.jpg"],
       videoUrl: fleetForm.videoUrl || undefined,
     });
   };
@@ -636,7 +644,7 @@ export default function AdminDashboard() {
         type: editingFleet.type,
         description: editingFleet.description,
         features: editingFleet.features,
-        image: editingFleet.image,
+        images: editingFleet.images,
         videoUrl: editingFleet.videoUrl,
       },
     });
@@ -1746,7 +1754,7 @@ export default function AdminDashboard() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label>صورة المركبة</Label>
+                  <Label>صور المركبة</Label>
                   <div className="flex items-center gap-4">
                     <Input 
                       type="file" 
@@ -1756,10 +1764,24 @@ export default function AdminDashboard() {
                       data-testid="input-fleet-image"
                     />
                     {uploadingFleetImage && <Loader2 className="w-5 h-5 animate-spin" />}
-                    {fleetForm.image && (
-                      <img src={fleetForm.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
-                    )}
                   </div>
+                  {fleetForm.images.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {fleetForm.images.map((img, index) => (
+                        <div key={index} className="relative group">
+                          <img src={img} alt={`صورة ${index + 1}`} className="w-16 h-16 object-cover rounded" />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFleetImage(index)}
+                            className="absolute -top-2 -right-2 bg-destructive text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                            data-testid={`button-remove-fleet-image-${index}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <Button 
                   onClick={handleCreateFleet}
@@ -1810,8 +1832,15 @@ export default function AdminDashboard() {
                         {fleetItems.map((item: Fleet) => (
                           <TableRow key={item.id} data-testid={`row-fleet-${item.id}`}>
                             <TableCell>
-                              {item.image ? (
-                                <img src={item.image} alt={item.name} className="w-16 h-12 object-cover rounded" />
+                              {item.images && item.images.length > 0 ? (
+                                <div className="relative">
+                                  <img src={item.images[0]} alt={item.name} className="w-16 h-12 object-cover rounded" />
+                                  {item.images.length > 1 && (
+                                    <span className="absolute -top-1 -right-1 bg-primary text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                                      {item.images.length}
+                                    </span>
+                                  )}
+                                </div>
                               ) : (
                                 <div className="w-16 h-12 bg-muted rounded flex items-center justify-center">
                                   <Bus className="w-6 h-6 text-muted-foreground" />
@@ -1956,7 +1985,7 @@ export default function AdminDashboard() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label>صورة المركبة</Label>
+                <Label>صور المركبة</Label>
                 <div className="flex items-center gap-4">
                   <Input 
                     type="file" 
@@ -1966,10 +1995,24 @@ export default function AdminDashboard() {
                     data-testid="input-edit-fleet-image"
                   />
                   {uploadingEditFleetImage && <Loader2 className="w-5 h-5 animate-spin" />}
-                  {editingFleet.image && (
-                    <img src={editingFleet.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
-                  )}
                 </div>
+                {editingFleet.images && editingFleet.images.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {editingFleet.images.map((img, index) => (
+                      <div key={index} className="relative group">
+                        <img src={img} alt={`صورة ${index + 1}`} className="w-16 h-16 object-cover rounded" />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFleetImage(index, true)}
+                          className="absolute -top-2 -right-2 bg-destructive text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                          data-testid={`button-remove-edit-fleet-image-${index}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

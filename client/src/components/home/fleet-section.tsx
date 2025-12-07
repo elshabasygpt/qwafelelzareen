@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Wifi, MonitorPlay, Armchair, Coffee, Bus, Crown, CheckCircle2, PlayCircle, Loader2 } from "lucide-react";
+import { Wifi, MonitorPlay, Armchair, Coffee, Bus, Crown, CheckCircle2, PlayCircle, Loader2, ChevronRight, ChevronLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -13,7 +14,7 @@ type FleetItem = {
   type: 'company' | 'private';
   description: string;
   features: string[];
-  image: string;
+  images: string[];
   videoUrl: string | null;
   createdAt: string;
 };
@@ -106,15 +107,54 @@ export function FleetSection() {
 }
 
 function FleetCard({ bus }: { bus: FleetItem }) {
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const images = bus.images && bus.images.length > 0 ? bus.images : ['/placeholder-bus.jpg'];
+  
+  const nextImage = () => {
+    setCurrentImageIndex((prev) => (prev + 1) % images.length);
+  };
+  
+  const prevImage = () => {
+    setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
+  };
+
   return (
     <Card className="overflow-hidden border-none shadow-lg bg-white group hover:shadow-xl transition-shadow duration-300" data-testid={`card-fleet-${bus.id}`}>
       <div className="flex flex-col lg:flex-row">
         <div className="lg:w-2/5 relative h-64 lg:h-auto">
           <img 
-            src={bus.image || '/placeholder-bus.jpg'} 
+            src={images[currentImageIndex]} 
             alt={bus.name} 
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
+          {images.length > 1 && (
+            <>
+              <button
+                onClick={nextImage}
+                className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white rounded-full p-2 shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                data-testid={`button-fleet-next-${bus.id}`}
+              >
+                <ChevronRight className="w-5 h-5 text-primary" />
+              </button>
+              <button
+                onClick={prevImage}
+                className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white rounded-full p-2 shadow-md opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                data-testid={`button-fleet-prev-${bus.id}`}
+              >
+                <ChevronLeft className="w-5 h-5 text-primary" />
+              </button>
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+                {images.map((_, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setCurrentImageIndex(idx)}
+                    className={`w-2 h-2 rounded-full transition-all ${idx === currentImageIndex ? 'bg-white w-4' : 'bg-white/60 hover:bg-white/80'}`}
+                    data-testid={`button-fleet-dot-${bus.id}-${idx}`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
           {bus.videoUrl && (
             <Dialog>
               <DialogTrigger asChild>
