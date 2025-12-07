@@ -118,6 +118,15 @@ type Service = {
   createdAt: string;
 };
 
+type WhyChooseUs = {
+  id: number;
+  title: string;
+  description: string;
+  icon: string;
+  order: number;
+  createdAt: string;
+};
+
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -246,6 +255,15 @@ export default function AdminDashboard() {
   });
   const [editingService, setEditingService] = useState<Service | null>(null);
 
+  // Why Choose Us state
+  const [whyChooseUsForm, setWhyChooseUsForm] = useState({
+    title: "",
+    description: "",
+    icon: "ShieldCheck",
+    order: "1",
+  });
+  const [editingWhyChooseUs, setEditingWhyChooseUs] = useState<WhyChooseUs | null>(null);
+
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: api.bookings.getAll,
@@ -301,6 +319,11 @@ export default function AdminDashboard() {
   const { data: services, isLoading: servicesLoading } = useQuery({
     queryKey: ['services'],
     queryFn: api.services.getAll,
+  });
+
+  const { data: whyChooseUsItems, isLoading: whyChooseUsLoading } = useQuery({
+    queryKey: ['why-choose-us'],
+    queryFn: api.whyChooseUs.getAll,
   });
 
   useEffect(() => {
@@ -634,6 +657,43 @@ export default function AdminDashboard() {
     },
   });
 
+  const createWhyChooseUsMutation = useMutation({
+    mutationFn: api.whyChooseUs.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['why-choose-us'] });
+      toast({ title: "تمت إضافة الميزة بنجاح" });
+      setWhyChooseUsForm({ title: "", description: "", icon: "ShieldCheck", order: "1" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة الميزة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateWhyChooseUsMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<{ title: string; description: string; icon: string; order: number }> }) =>
+      api.whyChooseUs.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['why-choose-us'] });
+      toast({ title: "تم تحديث الميزة بنجاح" });
+      setEditingWhyChooseUs(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث الميزة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteWhyChooseUsMutation = useMutation({
+    mutationFn: api.whyChooseUs.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['why-choose-us'] });
+      toast({ title: "تم حذف الميزة بنجاح" });
+      setDeleteConfirmId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف الميزة", description: error.message, variant: "destructive" });
+    },
+  });
+
   const createFeatureMutation = useMutation({
     mutationFn: ({ tripId, data }: { tripId: number; data: { name: string; icon?: string } }) =>
       api.tripFeatures.create(tripId, data),
@@ -927,6 +987,8 @@ export default function AdminDashboard() {
       deleteGalleryMutation.mutate(deleteConfirmId.id);
     } else if (deleteConfirmId.type === 'service') {
       deleteServiceMutation.mutate(deleteConfirmId.id);
+    } else if (deleteConfirmId.type === 'whyChooseUs') {
+      deleteWhyChooseUsMutation.mutate(deleteConfirmId.id);
     }
   };
 
@@ -1379,6 +1441,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="hotels" data-testid="tab-hotels">الفنادق</TabsTrigger>
             <TabsTrigger value="gallery" data-testid="tab-gallery">المعرض</TabsTrigger>
             <TabsTrigger value="services" data-testid="tab-services">الخدمات</TabsTrigger>
+            <TabsTrigger value="why-choose-us" data-testid="tab-why-choose-us">لماذا نحن</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">الإعدادات</TabsTrigger>
           </TabsList>
 
@@ -3357,6 +3420,179 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
 
+          {/* Why Choose Us Tab */}
+          <TabsContent value="why-choose-us" className="space-y-6">
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  إضافة ميزة جديدة
+                </CardTitle>
+                <CardDescription>أضف مميزات لقسم "لماذا تختار قوافل الزائرين" في الصفحة الرئيسية</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>عنوان الميزة *</Label>
+                    <Input 
+                      placeholder="مثال: مصداقية وأمان"
+                      value={whyChooseUsForm.title}
+                      onChange={(e) => setWhyChooseUsForm({ ...whyChooseUsForm, title: e.target.value })}
+                      data-testid="input-why-choose-us-title"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الأيقونة *</Label>
+                    <Select 
+                      value={whyChooseUsForm.icon} 
+                      onValueChange={(val) => setWhyChooseUsForm({ ...whyChooseUsForm, icon: val })}
+                    >
+                      <SelectTrigger data-testid="select-why-choose-us-icon">
+                        <SelectValue placeholder="اختر أيقونة" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ShieldCheck">أمان</SelectItem>
+                        <SelectItem value="Clock">ساعة</SelectItem>
+                        <SelectItem value="MapPin">موقع</SelectItem>
+                        <SelectItem value="Bus">باص</SelectItem>
+                        <SelectItem value="Hotel">فندق</SelectItem>
+                        <SelectItem value="Users">مجموعات</SelectItem>
+                        <SelectItem value="Star">نجمة</SelectItem>
+                        <SelectItem value="Phone">هاتف</SelectItem>
+                        <SelectItem value="Mail">بريد</SelectItem>
+                        <SelectItem value="Calendar">تقويم</SelectItem>
+                        <SelectItem value="DollarSign">سعر</SelectItem>
+                        <SelectItem value="Settings">إعدادات</SelectItem>
+                        <SelectItem value="Wrench">أدوات</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label>وصف الميزة *</Label>
+                    <Input 
+                      placeholder="وصف مختصر للميزة"
+                      value={whyChooseUsForm.description}
+                      onChange={(e) => setWhyChooseUsForm({ ...whyChooseUsForm, description: e.target.value })}
+                      data-testid="input-why-choose-us-description"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الترتيب</Label>
+                    <Input 
+                      type="number"
+                      placeholder="1"
+                      value={whyChooseUsForm.order}
+                      onChange={(e) => setWhyChooseUsForm({ ...whyChooseUsForm, order: e.target.value })}
+                      data-testid="input-why-choose-us-order"
+                    />
+                  </div>
+                </div>
+                <Button 
+                  className="mt-4 gap-2"
+                  onClick={() => {
+                    if (!whyChooseUsForm.title.trim() || !whyChooseUsForm.description.trim()) {
+                      toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+                      return;
+                    }
+                    createWhyChooseUsMutation.mutate({
+                      title: whyChooseUsForm.title.trim(),
+                      description: whyChooseUsForm.description.trim(),
+                      icon: whyChooseUsForm.icon,
+                      order: parseInt(whyChooseUsForm.order) || 1,
+                    });
+                  }}
+                  disabled={createWhyChooseUsMutation.isPending}
+                  data-testid="button-add-why-choose-us"
+                >
+                  {createWhyChooseUsMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة الميزة
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle>المميزات الحالية</CardTitle>
+                <CardDescription>مميزات قسم "لماذا تختار قوافل الزائرين" المعروضة في الصفحة الرئيسية</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {whyChooseUsLoading ? (
+                  <div className="flex justify-center items-center py-10">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  </div>
+                ) : !whyChooseUsItems || whyChooseUsItems.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                    لا توجد مميزات مضافة حالياً
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-16">الأيقونة</TableHead>
+                          <TableHead>العنوان</TableHead>
+                          <TableHead className="max-w-xs">الوصف</TableHead>
+                          <TableHead className="w-20">الترتيب</TableHead>
+                          <TableHead className="w-24">إجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {whyChooseUsItems.sort((a, b) => a.order - b.order).map((item) => (
+                          <TableRow key={item.id} data-testid={`row-why-choose-us-${item.id}`}>
+                            <TableCell>
+                              <div className="w-8 h-8 rounded-full bg-secondary/20 flex items-center justify-center text-secondary">
+                                {item.icon === 'ShieldCheck' && <ShieldCheck className="w-5 h-5" />}
+                                {item.icon === 'Clock' && <Clock className="w-5 h-5" />}
+                                {item.icon === 'MapPin' && <MapPin className="w-5 h-5" />}
+                                {item.icon === 'Bus' && <Bus className="w-5 h-5" />}
+                                {item.icon === 'Hotel' && <Hotel className="w-5 h-5" />}
+                                {item.icon === 'Users' && <Users className="w-5 h-5" />}
+                                {item.icon === 'Star' && <Star className="w-5 h-5" />}
+                                {item.icon === 'Phone' && <Phone className="w-5 h-5" />}
+                                {item.icon === 'Mail' && <Mail className="w-5 h-5" />}
+                                {item.icon === 'Calendar' && <Calendar className="w-5 h-5" />}
+                                {item.icon === 'DollarSign' && <DollarSign className="w-5 h-5" />}
+                                {item.icon === 'Settings' && <Settings className="w-5 h-5" />}
+                                {item.icon === 'Wrench' && <Wrench className="w-5 h-5" />}
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-medium">{item.title}</TableCell>
+                            <TableCell className="max-w-xs truncate">{item.description}</TableCell>
+                            <TableCell>{item.order}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setEditingWhyChooseUs(item)}
+                                  data-testid={`button-edit-why-choose-us-${item.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'whyChooseUs', id: item.id })}
+                                  data-testid={`button-delete-why-choose-us-${item.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           {/* Settings Tab */}
           <TabsContent value="settings">
             <Card className="border-none shadow-md">
@@ -3746,6 +3982,102 @@ export default function AdminDashboard() {
               data-testid="button-save-service"
             >
               {updateServiceMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "حفظ التغييرات"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Why Choose Us Dialog */}
+      <Dialog open={!!editingWhyChooseUs} onOpenChange={(open) => {
+        if (!open) setEditingWhyChooseUs(null);
+      }}>
+        <DialogContent dir="rtl" className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              تعديل الميزة
+            </DialogTitle>
+          </DialogHeader>
+          {editingWhyChooseUs && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>عنوان الميزة *</Label>
+                <Input 
+                  value={editingWhyChooseUs.title}
+                  onChange={(e) => setEditingWhyChooseUs({ ...editingWhyChooseUs, title: e.target.value })}
+                  data-testid="input-edit-why-choose-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>الأيقونة *</Label>
+                <Select 
+                  value={editingWhyChooseUs.icon} 
+                  onValueChange={(val) => setEditingWhyChooseUs({ ...editingWhyChooseUs, icon: val })}
+                >
+                  <SelectTrigger data-testid="select-edit-why-choose-icon">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ShieldCheck">أمان</SelectItem>
+                    <SelectItem value="Clock">ساعة</SelectItem>
+                    <SelectItem value="MapPin">موقع</SelectItem>
+                    <SelectItem value="Bus">باص</SelectItem>
+                    <SelectItem value="Hotel">فندق</SelectItem>
+                    <SelectItem value="Users">مجموعات</SelectItem>
+                    <SelectItem value="Star">نجمة</SelectItem>
+                    <SelectItem value="Phone">هاتف</SelectItem>
+                    <SelectItem value="Mail">بريد</SelectItem>
+                    <SelectItem value="Calendar">تقويم</SelectItem>
+                    <SelectItem value="DollarSign">سعر</SelectItem>
+                    <SelectItem value="Settings">إعدادات</SelectItem>
+                    <SelectItem value="Wrench">أدوات</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>وصف الميزة *</Label>
+                <Input 
+                  value={editingWhyChooseUs.description}
+                  onChange={(e) => setEditingWhyChooseUs({ ...editingWhyChooseUs, description: e.target.value })}
+                  data-testid="input-edit-why-choose-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>الترتيب</Label>
+                <Input 
+                  type="number"
+                  value={editingWhyChooseUs.order}
+                  onChange={(e) => setEditingWhyChooseUs({ ...editingWhyChooseUs, order: parseInt(e.target.value) || 1 })}
+                  data-testid="input-edit-why-choose-order"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingWhyChooseUs(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              onClick={() => {
+                if (!editingWhyChooseUs) return;
+                updateWhyChooseUsMutation.mutate({
+                  id: editingWhyChooseUs.id,
+                  data: {
+                    title: editingWhyChooseUs.title,
+                    description: editingWhyChooseUs.description,
+                    icon: editingWhyChooseUs.icon,
+                    order: editingWhyChooseUs.order,
+                  },
+                });
+              }}
+              disabled={updateWhyChooseUsMutation.isPending}
+              data-testid="button-save-why-choose"
+            >
+              {updateWhyChooseUsMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 "حفظ التغييرات"

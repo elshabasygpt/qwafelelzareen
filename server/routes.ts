@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, insertWhyChooseUsSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1041,6 +1041,75 @@ export async function registerRoutes(
       res.json({ message: "تم حذف الخدمة بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف الخدمة", error: error.message });
+    }
+  });
+
+  // GET /api/why-choose-us - Get all why choose us items
+  app.get("/api/why-choose-us", async (_req, res) => {
+    try {
+      const items = await storage.getWhyChooseUs();
+      res.json(items);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب البيانات", error: error.message });
+    }
+  });
+
+  // POST /api/admin/why-choose-us - Create new item (admin only)
+  app.post("/api/admin/why-choose-us", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertWhyChooseUsSchema.parse(req.body);
+      const item = await storage.createWhyChooseUs(validatedData);
+      res.status(201).json(item);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء العنصر", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/why-choose-us/:id - Update item (admin only)
+  app.put("/api/admin/why-choose-us/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف العنصر غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.title !== undefined) updateData.title = req.body.title;
+      if (req.body.description !== undefined) updateData.description = req.body.description;
+      if (req.body.icon !== undefined) updateData.icon = req.body.icon;
+      if (req.body.order !== undefined) updateData.order = Number(req.body.order);
+
+      const item = await storage.updateWhyChooseUs(id, updateData);
+      if (!item) {
+        return res.status(404).json({ message: "العنصر غير موجود" });
+      }
+      res.json(item);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث العنصر", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/why-choose-us/:id - Delete item (admin only)
+  app.delete("/api/admin/why-choose-us/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف العنصر غير صالح" });
+      }
+
+      const deleted = await storage.deleteWhyChooseUs(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "العنصر غير موجود" });
+      }
+      res.json({ message: "تم حذف العنصر بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف العنصر", error: error.message });
     }
   });
 

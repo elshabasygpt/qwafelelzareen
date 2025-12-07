@@ -19,6 +19,12 @@ const defaultServices = [
   { id: 3, title: "خدمات VIP", description: "باقات خاصة للمجموعات والعائلات مع خدمات استثنائية تناسب احتياجاتكم.", icon: "Users", order: 3 },
 ];
 
+const defaultWhyChooseUs = [
+  { id: 1, title: "مصداقية وأمان", description: "نلتزم بأعلى معايير الأمان والمصداقية في جميع تعاملاتنا.", icon: "ShieldCheck", order: 1 },
+  { id: 2, title: "دقة في المواعيد", description: "نحترم وقتكم ونلتزم بمواعيد الانطلاق والوصول بدقة متناهية.", icon: "Clock", order: 2 },
+  { id: 3, title: "تغطية واسعة", description: "رحلات تنطلق من أبها، خميس مشيط، وجازان لتلبية احتياجات الجنوب.", icon: "MapPin", order: 3 },
+];
+
 function getIconComponent(iconName: string) {
   const icons: Record<string, React.ReactNode> = {
     Bus: <Bus className="w-12 h-12" />,
@@ -38,15 +44,43 @@ function getIconComponent(iconName: string) {
   return icons[iconName] || <Bus className="w-12 h-12" />;
 }
 
+function getSmallIconComponent(iconName: string) {
+  const icons: Record<string, React.ReactNode> = {
+    Bus: <Bus className="w-6 h-6 text-secondary" />,
+    Hotel: <Hotel className="w-6 h-6 text-secondary" />,
+    Users: <Users className="w-6 h-6 text-secondary" />,
+    Star: <Star className="w-6 h-6 text-secondary" />,
+    ShieldCheck: <ShieldCheck className="w-6 h-6 text-secondary" />,
+    Clock: <Clock className="w-6 h-6 text-secondary" />,
+    MapPin: <MapPin className="w-6 h-6 text-secondary" />,
+    Phone: <Phone className="w-6 h-6 text-secondary" />,
+    Mail: <Mail className="w-6 h-6 text-secondary" />,
+    Calendar: <Calendar className="w-6 h-6 text-secondary" />,
+    DollarSign: <DollarSign className="w-6 h-6 text-secondary" />,
+    Settings: <Settings className="w-6 h-6 text-secondary" />,
+    Wrench: <Wrench className="w-6 h-6 text-secondary" />,
+  };
+  return icons[iconName] || <ShieldCheck className="w-6 h-6 text-secondary" />;
+}
+
 export default function Home() {
   const { data: servicesData } = useQuery({
     queryKey: ['services'],
     queryFn: api.services.getAll,
   });
 
+  const { data: whyChooseUsData } = useQuery({
+    queryKey: ['why-choose-us'],
+    queryFn: api.whyChooseUs.getAll,
+  });
+
   const services = servicesData && servicesData.length > 0 
     ? servicesData.sort((a, b) => a.order - b.order) 
     : defaultServices;
+
+  const whyChooseUs = whyChooseUsData && whyChooseUsData.length > 0 
+    ? whyChooseUsData.sort((a, b) => a.order - b.order) 
+    : defaultWhyChooseUs;
 
   return (
     <Layout>
@@ -128,21 +162,14 @@ export default function Home() {
             <div>
               <h2 className="text-4xl font-bold font-serif text-primary mb-6">لماذا تختار قوافل الزائرين؟</h2>
               <div className="space-y-6">
-                <FeatureItem 
-                  icon={<ShieldCheck className="w-6 h-6 text-secondary" />}
-                  title="مصداقية وأمان"
-                  description="نلتزم بأعلى معايير الأمان والمصداقية في جميع تعاملاتنا."
-                />
-                <FeatureItem 
-                  icon={<Clock className="w-6 h-6 text-secondary" />}
-                  title="دقة في المواعيد"
-                  description="نحترم وقتكم ونلتزم بمواعيد الانطلاق والوصول بدقة متناهية."
-                />
-                <FeatureItem 
-                  icon={<MapPin className="w-6 h-6 text-secondary" />}
-                  title="تغطية واسعة"
-                  description="رحلات تنطلق من أبها، خميس مشيط، وجازان لتلبية احتياجات الجنوب."
-                />
+                {whyChooseUs.map((item) => (
+                  <FeatureItem 
+                    key={item.id}
+                    icon={getSmallIconComponent(item.icon)}
+                    title={item.title}
+                    description={item.description}
+                  />
+                ))}
               </div>
               
               <div className="mt-8">

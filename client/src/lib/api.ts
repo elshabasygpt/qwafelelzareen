@@ -124,6 +124,15 @@ type Service = {
   createdAt: string;
 };
 
+type WhyChooseUs = {
+  id: number;
+  title: string;
+  description: string;
+  icon: string;
+  order: number;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -667,6 +676,46 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete service');
+      }
+      return res.json();
+    },
+  },
+
+  whyChooseUs: {
+    getAll: async (): Promise<WhyChooseUs[]> => {
+      const res = await fetch('/api/why-choose-us');
+      if (!res.ok) throw new Error('Failed to fetch why choose us items');
+      return res.json();
+    },
+    create: async (data: { title: string; description: string; icon: string; order?: number }): Promise<WhyChooseUs> => {
+      const res = await fetch('/api/admin/why-choose-us', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create item');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{ title: string; description: string; icon: string; order: number }>): Promise<WhyChooseUs> => {
+      const res = await fetch(`/api/admin/why-choose-us/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update item');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/why-choose-us/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete item');
       }
       return res.json();
     },

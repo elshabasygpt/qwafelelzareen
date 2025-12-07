@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, type CompanyInfo, type InsertCompanyInfo, type Service, type InsertService, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery, companyInfo, services } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, type CompanyInfo, type InsertCompanyInfo, type Service, type InsertService, type WhyChooseUs, type InsertWhyChooseUs, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery, companyInfo, services, whyChooseUs } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -64,6 +64,12 @@ export interface IStorage {
   createService(service: InsertService): Promise<Service>;
   updateService(id: number, service: Partial<InsertService>): Promise<Service | undefined>;
   deleteService(id: number): Promise<boolean>;
+  
+  getWhyChooseUs(): Promise<WhyChooseUs[]>;
+  getWhyChooseUsById(id: number): Promise<WhyChooseUs | undefined>;
+  createWhyChooseUs(item: InsertWhyChooseUs): Promise<WhyChooseUs>;
+  updateWhyChooseUs(id: number, item: Partial<InsertWhyChooseUs>): Promise<WhyChooseUs | undefined>;
+  deleteWhyChooseUs(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -401,6 +407,39 @@ export class DatabaseStorage implements IStorage {
     const existing = await this.getServiceById(id);
     if (!existing) return false;
     await db.delete(services).where(eq(services.id, id));
+    return true;
+  }
+
+  async getWhyChooseUs(): Promise<WhyChooseUs[]> {
+    return await db.select().from(whyChooseUs).orderBy(whyChooseUs.order);
+  }
+
+  async getWhyChooseUsById(id: number): Promise<WhyChooseUs | undefined> {
+    const [item] = await db.select().from(whyChooseUs).where(eq(whyChooseUs.id, id));
+    return item || undefined;
+  }
+
+  async createWhyChooseUs(insertItem: InsertWhyChooseUs): Promise<WhyChooseUs> {
+    const [item] = await db
+      .insert(whyChooseUs)
+      .values(insertItem)
+      .returning();
+    return item;
+  }
+
+  async updateWhyChooseUs(id: number, updateData: Partial<InsertWhyChooseUs>): Promise<WhyChooseUs | undefined> {
+    const [item] = await db
+      .update(whyChooseUs)
+      .set(updateData)
+      .where(eq(whyChooseUs.id, id))
+      .returning();
+    return item || undefined;
+  }
+
+  async deleteWhyChooseUs(id: number): Promise<boolean> {
+    const existing = await this.getWhyChooseUsById(id);
+    if (!existing) return false;
+    await db.delete(whyChooseUs).where(eq(whyChooseUs.id, id));
     return true;
   }
 }
