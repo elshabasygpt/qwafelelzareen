@@ -649,11 +649,12 @@ export default function AdminDashboard() {
                         <SelectValue placeholder="اختر المدينة" />
                       </SelectTrigger>
                       <SelectContent>
-                        {departureCities?.map((city) => (
-                          <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
-                        ))}
-                        {(!departureCities || departureCities.length === 0) && (
-                          <SelectItem value="" disabled>لا توجد مدن - أضف مدن من تبويب "مدن المغادرة"</SelectItem>
+                        {departureCities && departureCities.length > 0 ? (
+                          departureCities.map((city) => (
+                            <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
+                          ))
+                        ) : (
+                          <div className="px-2 py-1.5 text-sm text-muted-foreground">لا توجد مدن - أضف مدن من تبويب "مدن المغادرة"</div>
                         )}
                       </SelectContent>
                     </Select>
