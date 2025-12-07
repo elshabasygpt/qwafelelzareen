@@ -24,6 +24,7 @@ type Trip = {
   price: string;
   capacity: number;
   image: string;
+  secondaryImage: string | null;
   daysCount: number;
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
@@ -50,10 +51,17 @@ export default function AdminDashboard() {
     price: "",
     capacity: "",
     image: "/placeholder-trip.jpg",
+    secondaryImage: "",
     daysCount: "3",
     gatheringLocationUrl: "",
     hotelLocationUrl: "",
   });
+  const [newTripFeatures, setNewTripFeatures] = useState<{ name: string; icon: string }[]>([]);
+  const [newFeatureName, setNewFeatureName] = useState("");
+  const [newFeatureIcon, setNewFeatureIcon] = useState("");
+  const [uploadingNewFeatureIcon, setUploadingNewFeatureIcon] = useState(false);
+  const [uploadingSecondaryImage, setUploadingSecondaryImage] = useState(false);
+  const [uploadingEditSecondaryImage, setUploadingEditSecondaryImage] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<{ type: string; id: number } | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -104,11 +112,20 @@ export default function AdminDashboard() {
   });
 
   const createTripMutation = useMutation({
-    mutationFn: api.trips.create,
+    mutationFn: async (tripData: any) => {
+      const trip = await api.trips.create(tripData);
+      if (newTripFeatures.length > 0) {
+        for (const feature of newTripFeatures) {
+          await api.tripFeatures.create(trip.id, { name: feature.name, icon: feature.icon || undefined });
+        }
+      }
+      return trip;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['trips'] });
       toast({ title: "تمت إضافة الرحلة بنجاح" });
-      setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "" });
+      setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", secondaryImage: "", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "" });
+      setNewTripFeatures([]);
     },
     onError: (error: Error) => {
       toast({ title: "خطأ في إضافة الرحلة", description: error.message, variant: "destructive" });
@@ -290,6 +307,7 @@ export default function AdminDashboard() {
       price: tripForm.price,
       capacity: parseInt(tripForm.capacity),
       image: tripForm.image || "/placeholder-trip.jpg",
+      secondaryImage: tripForm.secondaryImage || undefined,
       daysCount: parseInt(tripForm.daysCount),
       gatheringLocationUrl: tripForm.gatheringLocationUrl || undefined,
       hotelLocationUrl: tripForm.hotelLocationUrl || undefined,
@@ -309,6 +327,7 @@ export default function AdminDashboard() {
         price: editingTrip.price,
         capacity: editingTrip.capacity,
         image: editingTrip.image,
+        secondaryImage: editingTrip.secondaryImage,
         daysCount: editingTrip.daysCount,
         gatheringLocationUrl: editingTrip.gatheringLocationUrl,
         hotelLocationUrl: editingTrip.hotelLocationUrl,
@@ -334,6 +353,77 @@ export default function AdminDashboard() {
       'Jazan': 'جازان',
     };
     return cities[city] || city;
+  };
+
+  const formatArabicDate = (dateStr: string) => {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    const dayName = days[date.getDay()];
+    const day = date.getDate();
+    const month = months[date.getMonth()];
+    const year = date.getFullYear();
+    return `${dayName} ${day} ${month} ${year}`;
+  };
+
+  const handleSecondaryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (isEdit) {
+      setUploadingEditSecondaryImage(true);
+    } else {
+      setUploadingSecondaryImage(true);
+    }
+    
+    try {
+      const result = await api.upload(file);
+      if (isEdit && editingTrip) {
+        setEditingTrip({ ...editingTrip, secondaryImage: result.url });
+      } else {
+        setTripForm({ ...tripForm, secondaryImage: result.url });
+      }
+      toast({ title: "تم رفع الصورة الإضافية بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+    } finally {
+      if (isEdit) {
+        setUploadingEditSecondaryImage(false);
+      } else {
+        setUploadingSecondaryImage(false);
+      }
+    }
+  };
+
+  const handleNewFeatureIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setUploadingNewFeatureIcon(true);
+    try {
+      const result = await api.upload(file);
+      setNewFeatureIcon(result.url);
+      toast({ title: "تم رفع الأيقونة بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الأيقونة", description: error.message, variant: "destructive" });
+    } finally {
+      setUploadingNewFeatureIcon(false);
+    }
+  };
+
+  const handleAddNewTripFeature = () => {
+    if (!newFeatureName.trim()) {
+      toast({ title: "يرجى إدخال اسم الميزة", variant: "destructive" });
+      return;
+    }
+    setNewTripFeatures([...newTripFeatures, { name: newFeatureName.trim(), icon: newFeatureIcon }]);
+    setNewFeatureName("");
+    setNewFeatureIcon("");
+  };
+
+  const handleRemoveNewTripFeature = (index: number) => {
+    setNewTripFeatures(newTripFeatures.filter((_, i) => i !== index));
   };
 
   return (
@@ -480,23 +570,98 @@ export default function AdminDashboard() {
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>صورة الرحلة</Label>
-                  <div className="flex items-center gap-4">
-                    <Input 
-                      type="file" 
-                      accept="image/*"
-                      onChange={(e) => handleImageUpload(e)}
-                      disabled={uploadingImage}
-                      className="flex-1"
-                      data-testid="input-trip-image"
-                    />
-                    {uploadingImage && <Loader2 className="w-5 h-5 animate-spin" />}
-                    {tripForm.image && tripForm.image !== "/placeholder-trip.jpg" && (
-                      <img src={tripForm.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
-                    )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>الصورة الرئيسية (البارزة)</Label>
+                    <div className="flex items-center gap-4">
+                      <Input 
+                        type="file" 
+                        accept="image/*"
+                        onChange={(e) => handleImageUpload(e)}
+                        disabled={uploadingImage}
+                        className="flex-1"
+                        data-testid="input-trip-image"
+                      />
+                      {uploadingImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                      {tripForm.image && tripForm.image !== "/placeholder-trip.jpg" && (
+                        <img src={tripForm.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الصورة الإضافية للعرض</Label>
+                    <div className="flex items-center gap-4">
+                      <Input 
+                        type="file" 
+                        accept="image/*"
+                        onChange={(e) => handleSecondaryImageUpload(e)}
+                        disabled={uploadingSecondaryImage}
+                        className="flex-1"
+                        data-testid="input-trip-secondary-image"
+                      />
+                      {uploadingSecondaryImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                      {tripForm.secondaryImage && (
+                        <img src={tripForm.secondaryImage} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                      )}
+                    </div>
                   </div>
                 </div>
+                
+                <div className="space-y-4 border-t pt-4">
+                  <Label className="text-lg font-bold">مميزات الرحلة</Label>
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    {newTripFeatures.map((feature, index) => (
+                      <div key={index} className="flex items-center gap-2 bg-muted px-3 py-1 rounded-full">
+                        {feature.icon && <img src={feature.icon} alt="" className="w-5 h-5 rounded" />}
+                        <span>{feature.name}</span>
+                        <button 
+                          type="button" 
+                          onClick={() => handleRemoveNewTripFeature(index)}
+                          className="text-destructive hover:text-destructive/80"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-col md:flex-row gap-2 items-end">
+                    <div className="flex-1 space-y-2">
+                      <Label>اسم الميزة</Label>
+                      <Input 
+                        placeholder="مثال: إفطار مجاني" 
+                        value={newFeatureName}
+                        onChange={(e) => setNewFeatureName(e.target.value)}
+                        data-testid="input-new-feature-name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>أيقونة الميزة (اختياري)</Label>
+                      <div className="flex items-center gap-2">
+                        <Input 
+                          type="file" 
+                          accept="image/*"
+                          onChange={handleNewFeatureIconUpload}
+                          disabled={uploadingNewFeatureIcon}
+                          className="w-40"
+                          data-testid="input-new-feature-icon"
+                        />
+                        {uploadingNewFeatureIcon && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {newFeatureIcon && <img src={newFeatureIcon} alt="" className="w-8 h-8 rounded" />}
+                      </div>
+                    </div>
+                    <Button 
+                      type="button"
+                      variant="outline" 
+                      onClick={handleAddNewTripFeature}
+                      className="gap-1"
+                      data-testid="button-add-new-feature"
+                    >
+                      <PlusCircle className="w-4 h-4" />
+                      إضافة ميزة
+                    </Button>
+                  </div>
+                </div>
+                
                 <div className="pt-4">
                   <Button 
                     className="w-full md:w-auto bg-primary hover:bg-primary/90 gap-2"
@@ -540,7 +705,7 @@ export default function AdminDashboard() {
                           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <Calendar className="w-4 h-4" />
-                              {trip.departureDate} - {trip.returnDate}
+                              {formatArabicDate(trip.departureDate)} - {formatArabicDate(trip.returnDate)}
                             </span>
                             <span className="flex items-center gap-1">
                               <MapPin className="w-4 h-4" />
@@ -675,7 +840,7 @@ export default function AdminDashboard() {
                                     />
                                   </div>
                                   <div className="space-y-2">
-                                    <Label>صورة الرحلة</Label>
+                                    <Label>الصورة الرئيسية (البارزة)</Label>
                                     <div className="flex items-center gap-4">
                                       <Input 
                                         type="file" 
@@ -687,6 +852,22 @@ export default function AdminDashboard() {
                                       {uploadingEditImage && <Loader2 className="w-5 h-5 animate-spin" />}
                                       {editingTrip.image && (
                                         <img src={editingTrip.image} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="space-y-2">
+                                    <Label>الصورة الإضافية للعرض</Label>
+                                    <div className="flex items-center gap-4">
+                                      <Input 
+                                        type="file" 
+                                        accept="image/*"
+                                        onChange={(e) => handleSecondaryImageUpload(e, true)}
+                                        disabled={uploadingEditSecondaryImage}
+                                        className="flex-1"
+                                      />
+                                      {uploadingEditSecondaryImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                                      {editingTrip.secondaryImage && (
+                                        <img src={editingTrip.secondaryImage} alt="معاينة" className="w-16 h-16 object-cover rounded" />
                                       )}
                                     </div>
                                   </div>
