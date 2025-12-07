@@ -70,7 +70,7 @@ type Fleet = {
   type: 'company' | 'private';
   description: string;
   features: string[];
-  image: string;
+  images: string[];
   videoUrl: string | null;
   createdAt: string;
 };
@@ -402,7 +402,7 @@ export const api = {
       type: 'company' | 'private';
       description: string;
       features: string[];
-      image: string;
+      images: string[];
       videoUrl?: string;
     }): Promise<Fleet> => {
       const res = await fetch('/api/admin/fleet', {
@@ -421,7 +421,7 @@ export const api = {
       type: 'company' | 'private';
       description: string;
       features: string[];
-      image: string;
+      images: string[];
       videoUrl: string | null;
     }>): Promise<Fleet> => {
       const res = await fetch(`/api/admin/fleet/${id}`, {

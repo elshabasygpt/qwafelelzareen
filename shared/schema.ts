@@ -84,7 +84,7 @@ export const fleet = pgTable("fleet", {
   type: text("type").notNull(),
   description: text("description").notNull(),
   features: text("features").array().notNull(),
-  image: text("image").notNull(),
+  images: text("images").array().notNull(),
   videoUrl: text("video_url"),
   createdAt: timestamp("created_at").defaultNow(),
 });
