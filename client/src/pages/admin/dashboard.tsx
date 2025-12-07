@@ -224,7 +224,9 @@ export default function AdminDashboard() {
     mapUrl: "",
     whatsapp: "",
     aboutUs: "",
+    aboutImage: "",
   });
+  const [uploadingAboutImage, setUploadingAboutImage] = useState(false);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
@@ -292,9 +294,34 @@ export default function AdminDashboard() {
         mapUrl: companyInfo.mapUrl || "",
         whatsapp: companyInfo.whatsapp || "",
         aboutUs: (companyInfo as any).aboutUs || "",
+        aboutImage: (companyInfo as any).aboutImage || "",
       });
     }
   }, [companyInfo]);
+
+  const handleAboutImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setUploadingAboutImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await response.json();
+      if (data.url) {
+        setCompanyInfoForm(prev => ({ ...prev, aboutImage: data.url }));
+        toast({ title: "تم رفع الصورة بنجاح" });
+      }
+    } catch (error) {
+      toast({ title: "خطأ في رفع الصورة", variant: "destructive" });
+    } finally {
+      setUploadingAboutImage(false);
+    }
+  };
 
   const updateReadStatusMutation = useMutation({
     mutationFn: ({ id, isRead }: { id: number; isRead: boolean }) =>
@@ -3119,6 +3146,7 @@ export default function AdminDashboard() {
                       mapUrl: companyInfoForm.mapUrl || null,
                       whatsapp: companyInfoForm.whatsapp || null,
                       aboutUs: companyInfoForm.aboutUs || null,
+                      aboutImage: companyInfoForm.aboutImage || null,
                     } as any);
                   }} className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -3225,6 +3253,24 @@ export default function AdminDashboard() {
                         onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, aboutUs: e.target.value }))}
                         data-testid="input-company-about"
                       />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2"><Image className="w-4 h-4" /> صورة قسم "من نحن"</Label>
+                      <div className="flex items-center gap-4">
+                        <Input 
+                          type="file" 
+                          accept="image/*"
+                          onChange={handleAboutImageUpload}
+                          disabled={uploadingAboutImage}
+                          data-testid="input-about-image"
+                        />
+                        {uploadingAboutImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                      </div>
+                      {companyInfoForm.aboutImage && (
+                        <div className="mt-2">
+                          <img src={companyInfoForm.aboutImage} alt="صورة من نحن" className="w-32 h-32 object-cover rounded-lg" />
+                        </div>
+                      )}
                     </div>
                     <Button 
                       type="submit"

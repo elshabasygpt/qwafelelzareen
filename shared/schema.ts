@@ -86,6 +86,7 @@ export const companyInfo = pgTable("company_info", {
   mapUrl: text("map_url"),
   whatsapp: text("whatsapp"),
   aboutUs: text("about_us"),
+  aboutImage: text("about_image"),
 });
 
 export const departureCities = pgTable("departure_cities", {

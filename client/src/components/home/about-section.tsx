@@ -14,6 +14,8 @@ export function AboutSection() {
 
 فريقنا مكون من كوادر وطنية مدربة، نضع نصب أعيننا خدمة المعتمر والزائر كشرف عظيم ومسؤولية كبرى، نسعى من خلالها لنيل الأجر ورضا العميل.`;
 
+  const dynamicImage = (companyInfo as any)?.aboutImage;
+
   const paragraphs: string[] = aboutText.split('\n\n').filter((p: string) => p.trim());
 
   return (
@@ -45,7 +47,7 @@ export function AboutSection() {
           <div className="order-1 lg:order-2 relative">
             <div className="relative rounded-3xl overflow-hidden shadow-2xl rotate-1 hover:rotate-0 transition-transform duration-500">
               <img 
-                src={aboutImage} 
+                src={dynamicImage || aboutImage} 
                 alt="About Us" 
                 className="w-full h-[500px] object-cover"
               />
