@@ -13,6 +13,8 @@ type Trip = {
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
   showPrice: boolean;
+  privateDoubleRoomPrice: string | null;
+  privateTripleRoomPrice: string | null;
 };
 
 type TripFeature = {
@@ -37,6 +39,8 @@ type Booking = {
   nationalId: string;
   phone: string;
   passengersCount: number;
+  departureCity: string | null;
+  roomType: 'shared' | 'private_double' | 'private_triple';
   status: 'pending' | 'confirmed' | 'cancelled';
   createdAt: string;
 };
@@ -90,6 +94,8 @@ export const api = {
       gatheringLocationUrl?: string;
       hotelLocationUrl?: string;
       showPrice?: boolean;
+      privateDoubleRoomPrice?: string;
+      privateTripleRoomPrice?: string;
     }) => {
       const res = await fetch('/api/admin/trips', {
         method: 'POST',
@@ -116,6 +122,8 @@ export const api = {
       gatheringLocationUrl: string | null;
       hotelLocationUrl: string | null;
       showPrice: boolean;
+      privateDoubleRoomPrice: string | null;
+      privateTripleRoomPrice: string | null;
     }>) => {
       const res = await fetch(`/api/admin/trips/${id}`, {
         method: 'PUT',
@@ -208,6 +216,7 @@ export const api = {
       phone: string;
       passengersCount: number;
       departureCity?: string;
+      roomType?: string;
     }) => {
       const res = await fetch('/api/bookings', {
         method: 'POST',

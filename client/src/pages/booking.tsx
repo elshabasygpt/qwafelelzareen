@@ -9,11 +9,13 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, MapPin, Hotel, CheckCircle2, Loader2, Navigation } from "lucide-react";
+import { Calendar, MapPin, Hotel, CheckCircle2, Loader2, Navigation, Bed } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Separator } from "@/components/ui/separator";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 
 type TripCityOption = {
   id: number;
@@ -29,6 +31,7 @@ const bookingSchema = z.object({
   phone: z.string().regex(/^05\d{8}$/, "رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام"),
   passengers: z.coerce.number().min(1, "يجب اختيار راكب واحد على الأقل").max(10, "الحد الأقصى 10 ركاب"),
   departureCity: z.string().optional(),
+  roomType: z.enum(["shared", "private_double", "private_triple"]).default("shared"),
 });
 
 type BookingFormValues = z.infer<typeof bookingSchema>;
@@ -56,6 +59,7 @@ export default function Booking() {
   });
 
   const hasCityOptions = cityOptions.length > 0;
+  const hasPrivateRooms = trip?.privateDoubleRoomPrice || trip?.privateTripleRoomPrice;
 
   const bookingMutation = useMutation({
     mutationFn: api.bookings.create,
@@ -77,11 +81,13 @@ export default function Booking() {
   const form = useForm<BookingFormValues>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
-      passengers: 1
+      passengers: 1,
+      roomType: "shared",
     }
   });
 
   const selectedCity = form.watch("departureCity");
+  const selectedRoomType = form.watch("roomType");
   
   useEffect(() => {
     if (selectedCity && cityOptions.length > 0) {
@@ -92,9 +98,35 @@ export default function Booking() {
     }
   }, [selectedCity, cityOptions]);
 
-  const currentPrice = selectedCityOption 
-    ? parseFloat(selectedCityOption.price) 
-    : (trip ? parseFloat(trip.price) : 0);
+  const getBasePrice = () => {
+    if (selectedCityOption) {
+      return parseFloat(selectedCityOption.price);
+    }
+    return trip ? parseFloat(trip.price) : 0;
+  };
+
+  const getCurrentPrice = () => {
+    if (!trip) return 0;
+    
+    if (selectedRoomType === "private_double" && trip.privateDoubleRoomPrice) {
+      return parseFloat(trip.privateDoubleRoomPrice);
+    }
+    if (selectedRoomType === "private_triple" && trip.privateTripleRoomPrice) {
+      return parseFloat(trip.privateTripleRoomPrice);
+    }
+    return getBasePrice();
+  };
+
+  const currentPrice = getCurrentPrice();
+
+  const getRoomTypeName = (type: string) => {
+    switch (type) {
+      case "shared": return "غرفة مشتركة";
+      case "private_double": return "غرفة خاصة ثنائية";
+      case "private_triple": return "غرفة خاصة ثلاثية";
+      default: return "غرفة مشتركة";
+    }
+  };
 
   if (tripLoading || cityOptionsLoading) {
     return (
@@ -126,6 +158,7 @@ export default function Booking() {
       phone: data.phone,
       passengersCount: data.passengers,
       departureCity: data.departureCity || trip.departureCity,
+      roomType: data.roomType,
     }, {
       onSuccess: () => {
         setBookingData(data);
@@ -136,9 +169,7 @@ export default function Booking() {
   };
 
   if (isSuccess && bookingData) {
-    const finalPrice = selectedCityOption 
-      ? parseFloat(selectedCityOption.price) 
-      : parseFloat(trip.price);
+    const finalPrice = getCurrentPrice();
 
     return (
       <Layout>
@@ -172,6 +203,10 @@ export default function Booking() {
                     <span className="font-medium">{bookingData.departureCity}</span>
                   </div>
                 )}
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">نوع الغرفة:</span>
+                  <span className="font-medium">{getRoomTypeName(bookingData.roomType)}</span>
+                </div>
               </div>
 
               <div className="bg-muted/50 p-4 rounded-lg space-y-3">
@@ -242,6 +277,10 @@ export default function Booking() {
                         <span>موقع التجمع</span>
                       </a>
                     )}
+                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                      <Bed className="w-4 h-4 text-secondary" />
+                      <span>{getRoomTypeName(selectedRoomType)}</span>
+                    </div>
                   </div>
                   
                   <Separator />
@@ -276,7 +315,7 @@ export default function Booking() {
                               <FormLabel>مدينة الانطلاق</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
-                                  <SelectTrigger>
+                                  <SelectTrigger data-testid="select-departure-city">
                                     <SelectValue placeholder="اختر مدينة الانطلاق" />
                                   </SelectTrigger>
                                 </FormControl>
@@ -294,6 +333,70 @@ export default function Booking() {
                         />
                       )}
 
+                      {/* Room Type Selection */}
+                      {hasPrivateRooms && (
+                        <FormField
+                          control={form.control}
+                          name="roomType"
+                          render={({ field }) => (
+                            <FormItem className="space-y-3">
+                              <FormLabel className="text-base font-medium">نوع الغرفة</FormLabel>
+                              <FormControl>
+                                <RadioGroup
+                                  onValueChange={field.onChange}
+                                  defaultValue={field.value}
+                                  className="flex flex-col space-y-2"
+                                >
+                                  <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
+                                    <RadioGroupItem value="shared" id="shared" data-testid="radio-shared-room" />
+                                    <Label htmlFor="shared" className="flex-1 cursor-pointer">
+                                      <div className="flex justify-between items-center">
+                                        <span className="font-medium">غرفة مشتركة</span>
+                                        {trip.showPrice && (
+                                          <span className="text-secondary font-bold">{getBasePrice()} ر.س</span>
+                                        )}
+                                      </div>
+                                      <p className="text-sm text-muted-foreground">السعر الأساسي للرحلة</p>
+                                    </Label>
+                                  </div>
+                                  
+                                  {trip.privateDoubleRoomPrice && (
+                                    <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
+                                      <RadioGroupItem value="private_double" id="private_double" data-testid="radio-double-room" />
+                                      <Label htmlFor="private_double" className="flex-1 cursor-pointer">
+                                        <div className="flex justify-between items-center">
+                                          <span className="font-medium">غرفة خاصة ثنائية</span>
+                                          {trip.showPrice && (
+                                            <span className="text-secondary font-bold">{trip.privateDoubleRoomPrice} ر.س</span>
+                                          )}
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">غرفة خاصة لشخصين</p>
+                                      </Label>
+                                    </div>
+                                  )}
+                                  
+                                  {trip.privateTripleRoomPrice && (
+                                    <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
+                                      <RadioGroupItem value="private_triple" id="private_triple" data-testid="radio-triple-room" />
+                                      <Label htmlFor="private_triple" className="flex-1 cursor-pointer">
+                                        <div className="flex justify-between items-center">
+                                          <span className="font-medium">غرفة خاصة ثلاثية</span>
+                                          {trip.showPrice && (
+                                            <span className="text-secondary font-bold">{trip.privateTripleRoomPrice} ر.س</span>
+                                          )}
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">غرفة خاصة لثلاثة أشخاص</p>
+                                      </Label>
+                                    </div>
+                                  )}
+                                </RadioGroup>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      )}
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <FormField
                           control={form.control}
@@ -302,7 +405,7 @@ export default function Booking() {
                             <FormItem>
                               <FormLabel>الاسم الرباعي</FormLabel>
                               <FormControl>
-                                <Input placeholder="الاسم كما في الهوية" {...field} />
+                                <Input placeholder="الاسم كما في الهوية" {...field} data-testid="input-full-name" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -316,7 +419,7 @@ export default function Booking() {
                             <FormItem>
                               <FormLabel>رقم الهوية / الإقامة</FormLabel>
                               <FormControl>
-                                <Input placeholder="10xxxxxxxxx" {...field} />
+                                <Input placeholder="10xxxxxxxxx" {...field} data-testid="input-national-id" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -330,7 +433,7 @@ export default function Booking() {
                             <FormItem>
                               <FormLabel>رقم الجوال</FormLabel>
                               <FormControl>
-                                <Input placeholder="05xxxxxxxx" {...field} />
+                                <Input placeholder="05xxxxxxxx" {...field} data-testid="input-phone" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -344,7 +447,7 @@ export default function Booking() {
                             <FormItem>
                               <FormLabel>عدد الركاب</FormLabel>
                               <FormControl>
-                                <Input type="number" min="1" max="10" {...field} />
+                                <Input type="number" min="1" max="10" {...field} data-testid="input-passengers" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -366,6 +469,7 @@ export default function Booking() {
                         size="lg" 
                         className="w-full bg-primary hover:bg-primary/90 text-lg py-6"
                         disabled={bookingMutation.isPending}
+                        data-testid="button-confirm-booking"
                       >
                         {bookingMutation.isPending ? (
                           <>

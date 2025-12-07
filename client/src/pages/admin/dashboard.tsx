@@ -30,6 +30,8 @@ type Trip = {
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
   showPrice: boolean;
+  privateDoubleRoomPrice: string | null;
+  privateTripleRoomPrice: string | null;
 };
 
 type TripFeature = {
@@ -65,6 +67,8 @@ export default function AdminDashboard() {
     daysCount: "3",
     gatheringLocationUrl: "",
     hotelLocationUrl: "",
+    privateDoubleRoomPrice: "",
+    privateTripleRoomPrice: "",
   });
   const [newTripFeatures, setNewTripFeatures] = useState<{ name: string; icon: string }[]>([]);
   const [newFeatureName, setNewFeatureName] = useState("");
@@ -155,7 +159,7 @@ export default function AdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['trips'] });
       toast({ title: "تمت إضافة الرحلة بنجاح" });
-      setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", secondaryImage: "", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "" });
+      setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", secondaryImage: "", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "", privateDoubleRoomPrice: "", privateTripleRoomPrice: "" });
       setNewTripFeatures([]);
       setNewTripCities([]);
       setShowPriceForm(true);
@@ -405,6 +409,8 @@ export default function AdminDashboard() {
       gatheringLocationUrl: tripForm.gatheringLocationUrl || undefined,
       hotelLocationUrl: tripForm.hotelLocationUrl || undefined,
       showPrice: showPriceForm,
+      privateDoubleRoomPrice: tripForm.privateDoubleRoomPrice || undefined,
+      privateTripleRoomPrice: tripForm.privateTripleRoomPrice || undefined,
     });
   };
 
@@ -426,6 +432,8 @@ export default function AdminDashboard() {
         gatheringLocationUrl: editingTrip.gatheringLocationUrl,
         hotelLocationUrl: editingTrip.hotelLocationUrl,
         showPrice: editingTrip.showPrice,
+        privateDoubleRoomPrice: editingTrip.privateDoubleRoomPrice,
+        privateTripleRoomPrice: editingTrip.privateTripleRoomPrice,
       },
     });
   };
@@ -711,6 +719,33 @@ export default function AdminDashboard() {
                     onCheckedChange={setShowPriceForm}
                     data-testid="switch-show-price"
                   />
+                </div>
+
+                <div className="space-y-4 border-t pt-4">
+                  <Label className="text-lg font-bold">أسعار الغرف الخاصة</Label>
+                  <p className="text-sm text-muted-foreground">حدد سعر الغرفة الخاصة الثنائية والثلاثية (اختياري - السعر الأساسي للغرفة المشتركة)</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>سعر الغرفة الثنائية الخاصة (ر.س)</Label>
+                      <Input 
+                        type="number"
+                        placeholder="مثال: 800" 
+                        value={tripForm.privateDoubleRoomPrice}
+                        onChange={(e) => setTripForm({ ...tripForm, privateDoubleRoomPrice: e.target.value })}
+                        data-testid="input-trip-double-room-price"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>سعر الغرفة الثلاثية الخاصة (ر.س)</Label>
+                      <Input 
+                        type="number"
+                        placeholder="مثال: 700" 
+                        value={tripForm.privateTripleRoomPrice}
+                        onChange={(e) => setTripForm({ ...tripForm, privateTripleRoomPrice: e.target.value })}
+                        data-testid="input-trip-triple-room-price"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="space-y-4 border-t pt-4">
@@ -1049,6 +1084,31 @@ export default function AdminDashboard() {
                                       onCheckedChange={(checked) => setEditingTrip({ ...editingTrip, showPrice: checked })}
                                       data-testid="switch-edit-show-price"
                                     />
+                                  </div>
+                                  <div className="space-y-4 border-t pt-4">
+                                    <Label className="text-lg font-bold">أسعار الغرف الخاصة</Label>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                      <div className="space-y-2">
+                                        <Label>سعر الغرفة الثنائية الخاصة (ر.س)</Label>
+                                        <Input 
+                                          type="number"
+                                          placeholder="مثال: 800" 
+                                          value={editingTrip.privateDoubleRoomPrice || ""}
+                                          onChange={(e) => setEditingTrip({ ...editingTrip, privateDoubleRoomPrice: e.target.value || null })}
+                                          data-testid="input-edit-double-room-price"
+                                        />
+                                      </div>
+                                      <div className="space-y-2">
+                                        <Label>سعر الغرفة الثلاثية الخاصة (ر.س)</Label>
+                                        <Input 
+                                          type="number"
+                                          placeholder="مثال: 700" 
+                                          value={editingTrip.privateTripleRoomPrice || ""}
+                                          onChange={(e) => setEditingTrip({ ...editingTrip, privateTripleRoomPrice: e.target.value || null })}
+                                          data-testid="input-edit-triple-room-price"
+                                        />
+                                      </div>
+                                    </div>
                                   </div>
                                 </div>
                               )}
