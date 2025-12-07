@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, insertWhyChooseUsSchema, insertPartnerSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, insertWhyChooseUsSchema, insertPartnerSchema, insertTestimonialSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1184,6 +1184,81 @@ export async function registerRoutes(
       res.json({ message: "تم حذف الشريك بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف الشريك", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Testimonials Routes
+  // ============================================
+
+  // GET /api/testimonials - Get all testimonials (public)
+  app.get("/api/testimonials", async (_req, res) => {
+    try {
+      const testimonials = await storage.getTestimonials();
+      res.json(testimonials);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الشهادات", error: error.message });
+    }
+  });
+
+  // POST /api/admin/testimonials - Create new testimonial (admin only)
+  app.post("/api/admin/testimonials", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertTestimonialSchema.parse(req.body);
+      const testimonial = await storage.createTestimonial(validatedData);
+      res.status(201).json(testimonial);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الشهادة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء الشهادة", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/testimonials/:id - Update testimonial (admin only)
+  app.put("/api/admin/testimonials/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الشهادة غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.name !== undefined) updateData.name = req.body.name;
+      if (req.body.role !== undefined) updateData.role = req.body.role;
+      if (req.body.content !== undefined) updateData.content = req.body.content;
+      if (req.body.rating !== undefined) updateData.rating = Number(req.body.rating);
+      if (req.body.image !== undefined) updateData.image = req.body.image;
+      if (req.body.order !== undefined) updateData.order = Number(req.body.order);
+
+      const testimonial = await storage.updateTestimonial(id, updateData);
+      if (!testimonial) {
+        return res.status(404).json({ message: "الشهادة غير موجودة" });
+      }
+      res.json(testimonial);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الشهادة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/testimonials/:id - Delete testimonial (admin only)
+  app.delete("/api/admin/testimonials/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الشهادة غير صالح" });
+      }
+
+      const deleted = await storage.deleteTestimonial(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الشهادة غير موجودة" });
+      }
+      res.json({ message: "تم حذف الشهادة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الشهادة", error: error.message });
     }
   });
 

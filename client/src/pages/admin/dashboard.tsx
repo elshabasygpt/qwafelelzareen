@@ -137,6 +137,17 @@ type Partner = {
   createdAt: string;
 };
 
+type Testimonial = {
+  id: number;
+  name: string;
+  role: string;
+  content: string;
+  rating: number;
+  image: string;
+  order: number;
+  createdAt: string;
+};
+
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -288,6 +299,19 @@ export default function AdminDashboard() {
   const [uploadingPartnerImage, setUploadingPartnerImage] = useState(false);
   const [uploadingEditPartnerImage, setUploadingEditPartnerImage] = useState(false);
 
+  // Testimonials state
+  const [testimonialForm, setTestimonialForm] = useState({
+    name: "",
+    role: "",
+    content: "",
+    rating: "5",
+    image: "",
+    order: "1",
+  });
+  const [editingTestimonial, setEditingTestimonial] = useState<Testimonial | null>(null);
+  const [uploadingTestimonialImage, setUploadingTestimonialImage] = useState(false);
+  const [uploadingEditTestimonialImage, setUploadingEditTestimonialImage] = useState(false);
+
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: api.bookings.getAll,
@@ -353,6 +377,11 @@ export default function AdminDashboard() {
   const { data: partners, isLoading: partnersLoading } = useQuery({
     queryKey: ['partners'],
     queryFn: api.partners.getAll,
+  });
+
+  const { data: testimonials, isLoading: testimonialsLoading } = useQuery({
+    queryKey: ['testimonials'],
+    queryFn: api.testimonials.getAll,
   });
 
   useEffect(() => {
@@ -785,6 +814,43 @@ export default function AdminDashboard() {
     },
   });
 
+  const createTestimonialMutation = useMutation({
+    mutationFn: api.testimonials.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['testimonials'] });
+      toast({ title: "تمت إضافة الشهادة بنجاح" });
+      setTestimonialForm({ name: "", role: "", content: "", rating: "5", image: "", order: "1" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة الشهادة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateTestimonialMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<{ name: string; role: string; content: string; rating: number; image: string; order: number }> }) =>
+      api.testimonials.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['testimonials'] });
+      toast({ title: "تم تحديث الشهادة بنجاح" });
+      setEditingTestimonial(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث الشهادة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteTestimonialMutation = useMutation({
+    mutationFn: api.testimonials.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['testimonials'] });
+      toast({ title: "تم حذف الشهادة بنجاح" });
+      setDeleteConfirmId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف الشهادة", description: error.message, variant: "destructive" });
+    },
+  });
+
   const createFeatureMutation = useMutation({
     mutationFn: ({ tripId, data }: { tripId: number; data: { name: string; icon?: string } }) =>
       api.tripFeatures.create(tripId, data),
@@ -1082,6 +1148,8 @@ export default function AdminDashboard() {
       deleteWhyChooseUsMutation.mutate(deleteConfirmId.id);
     } else if (deleteConfirmId.type === 'partner') {
       deletePartnerMutation.mutate(deleteConfirmId.id);
+    } else if (deleteConfirmId.type === 'testimonial') {
+      deleteTestimonialMutation.mutate(deleteConfirmId.id);
     }
   };
 
@@ -1525,7 +1593,7 @@ export default function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs defaultValue="trips" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-11 max-w-[1800px]">
+          <TabsList className="grid w-full grid-cols-12 max-w-[2000px]">
             <TabsTrigger value="trips" data-testid="tab-trips">إدارة الرحلات</TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">إدارة الحجوزات</TabsTrigger>
             <TabsTrigger value="contacts" data-testid="tab-contacts">رسائل التواصل</TabsTrigger>
@@ -1536,6 +1604,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="services" data-testid="tab-services">الخدمات</TabsTrigger>
             <TabsTrigger value="why-choose-us" data-testid="tab-why-choose-us">لماذا نحن</TabsTrigger>
             <TabsTrigger value="partners" data-testid="tab-partners">الشركاء</TabsTrigger>
+            <TabsTrigger value="testimonials" data-testid="tab-testimonials">قالوا عنا</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">الإعدادات</TabsTrigger>
           </TabsList>
 
@@ -3882,6 +3951,220 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
 
+          {/* Testimonials Tab */}
+          <TabsContent value="testimonials" className="space-y-6">
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  إضافة شهادة جديدة
+                </CardTitle>
+                <CardDescription>أضف آراء وشهادات ضيوف الرحمن عن تجربتهم معنا</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>الاسم *</Label>
+                    <Input 
+                      placeholder="مثال: أحمد محمد"
+                      value={testimonialForm.name}
+                      onChange={(e) => setTestimonialForm({ ...testimonialForm, name: e.target.value })}
+                      data-testid="input-testimonial-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الصفة / الوظيفة</Label>
+                    <Input 
+                      placeholder="مثال: معتمر من الرياض"
+                      value={testimonialForm.role}
+                      onChange={(e) => setTestimonialForm({ ...testimonialForm, role: e.target.value })}
+                      data-testid="input-testimonial-role"
+                    />
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label>نص الشهادة *</Label>
+                    <Input 
+                      placeholder="رأي العميل في الخدمة المقدمة"
+                      value={testimonialForm.content}
+                      onChange={(e) => setTestimonialForm({ ...testimonialForm, content: e.target.value })}
+                      data-testid="input-testimonial-content"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>التقييم (من 5)</Label>
+                    <Select 
+                      value={testimonialForm.rating} 
+                      onValueChange={(val) => setTestimonialForm({ ...testimonialForm, rating: val })}
+                    >
+                      <SelectTrigger data-testid="select-testimonial-rating">
+                        <SelectValue placeholder="اختر التقييم" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="5">5 نجوم</SelectItem>
+                        <SelectItem value="4">4 نجوم</SelectItem>
+                        <SelectItem value="3">3 نجوم</SelectItem>
+                        <SelectItem value="2">نجمتان</SelectItem>
+                        <SelectItem value="1">نجمة واحدة</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>صورة العميل</Label>
+                    <div className="flex gap-2">
+                      <Input 
+                        type="file" 
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setUploadingTestimonialImage(true);
+                          try {
+                            const result = await api.upload(file);
+                            setTestimonialForm({ ...testimonialForm, image: result.url });
+                            toast({ title: "تم رفع الصورة بنجاح" });
+                          } catch (error: any) {
+                            toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+                          } finally {
+                            setUploadingTestimonialImage(false);
+                          }
+                        }}
+                        disabled={uploadingTestimonialImage}
+                        data-testid="input-testimonial-image"
+                      />
+                      {uploadingTestimonialImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                    </div>
+                    {testimonialForm.image && (
+                      <div className="mt-2">
+                        <img src={testimonialForm.image} alt="معاينة" className="w-16 h-16 rounded-full object-cover" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الترتيب</Label>
+                    <Input 
+                      type="number"
+                      placeholder="1"
+                      value={testimonialForm.order}
+                      onChange={(e) => setTestimonialForm({ ...testimonialForm, order: e.target.value })}
+                      data-testid="input-testimonial-order"
+                    />
+                  </div>
+                </div>
+                <Button 
+                  className="mt-4 gap-2"
+                  onClick={() => {
+                    if (!testimonialForm.name.trim() || !testimonialForm.content.trim()) {
+                      toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+                      return;
+                    }
+                    createTestimonialMutation.mutate({
+                      name: testimonialForm.name.trim(),
+                      role: testimonialForm.role.trim() || "معتمر",
+                      content: testimonialForm.content.trim(),
+                      rating: parseInt(testimonialForm.rating) || 5,
+                      image: testimonialForm.image || "/placeholder-avatar.jpg",
+                      order: parseInt(testimonialForm.order) || 1,
+                    });
+                  }}
+                  disabled={createTestimonialMutation.isPending}
+                  data-testid="button-add-testimonial"
+                >
+                  {createTestimonialMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة الشهادة
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle>الشهادات الحالية</CardTitle>
+                <CardDescription>قائمة شهادات العملاء المعروضة في قسم "قالوا عنا"</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {testimonialsLoading ? (
+                  <div className="flex justify-center items-center py-10">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  </div>
+                ) : !testimonials || testimonials.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                    لا توجد شهادات مضافة حالياً
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-16">الصورة</TableHead>
+                          <TableHead>الاسم</TableHead>
+                          <TableHead>الصفة</TableHead>
+                          <TableHead className="max-w-xs">الشهادة</TableHead>
+                          <TableHead className="w-20">التقييم</TableHead>
+                          <TableHead className="w-20">الترتيب</TableHead>
+                          <TableHead className="w-24">إجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {testimonials.sort((a, b) => a.order - b.order).map((testimonial) => (
+                          <TableRow key={testimonial.id} data-testid={`row-testimonial-${testimonial.id}`}>
+                            <TableCell>
+                              <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100">
+                                {testimonial.image ? (
+                                  <img src={testimonial.image} alt={testimonial.name} className="w-full h-full object-cover" />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                                    <Image className="w-5 h-5" />
+                                  </div>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-medium">{testimonial.name}</TableCell>
+                            <TableCell>{testimonial.role}</TableCell>
+                            <TableCell className="max-w-xs truncate">{testimonial.content}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-1">
+                                {[...Array(5)].map((_, i) => (
+                                  <Star 
+                                    key={i} 
+                                    className={`w-3 h-3 ${i < testimonial.rating ? "text-yellow-500 fill-yellow-500" : "text-gray-300"}`} 
+                                  />
+                                ))}
+                              </div>
+                            </TableCell>
+                            <TableCell>{testimonial.order}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setEditingTestimonial(testimonial)}
+                                  data-testid={`button-edit-testimonial-${testimonial.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'testimonial', id: testimonial.id })}
+                                  data-testid={`button-delete-testimonial-${testimonial.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           {/* Settings Tab */}
           <TabsContent value="settings">
             <Card className="border-none shadow-md">
@@ -4502,6 +4785,133 @@ export default function AdminDashboard() {
               data-testid="button-save-partner"
             >
               {updatePartnerMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "حفظ التغييرات"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Testimonial Dialog */}
+      <Dialog open={!!editingTestimonial} onOpenChange={(open) => {
+        if (!open) setEditingTestimonial(null);
+      }}>
+        <DialogContent dir="rtl" className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              تعديل الشهادة
+            </DialogTitle>
+          </DialogHeader>
+          {editingTestimonial && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>الاسم *</Label>
+                <Input 
+                  value={editingTestimonial.name}
+                  onChange={(e) => setEditingTestimonial({ ...editingTestimonial, name: e.target.value })}
+                  data-testid="input-edit-testimonial-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>الصفة / الوظيفة</Label>
+                <Input 
+                  value={editingTestimonial.role}
+                  onChange={(e) => setEditingTestimonial({ ...editingTestimonial, role: e.target.value })}
+                  data-testid="input-edit-testimonial-role"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>نص الشهادة *</Label>
+                <Input 
+                  value={editingTestimonial.content}
+                  onChange={(e) => setEditingTestimonial({ ...editingTestimonial, content: e.target.value })}
+                  data-testid="input-edit-testimonial-content"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>التقييم</Label>
+                <Select 
+                  value={String(editingTestimonial.rating)} 
+                  onValueChange={(val) => setEditingTestimonial({ ...editingTestimonial, rating: parseInt(val) })}
+                >
+                  <SelectTrigger data-testid="select-edit-testimonial-rating">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="5">5 نجوم</SelectItem>
+                    <SelectItem value="4">4 نجوم</SelectItem>
+                    <SelectItem value="3">3 نجوم</SelectItem>
+                    <SelectItem value="2">نجمتان</SelectItem>
+                    <SelectItem value="1">نجمة واحدة</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>صورة العميل</Label>
+                <div className="flex gap-2 items-center">
+                  {editingTestimonial.image && (
+                    <img src={editingTestimonial.image} alt="الصورة الحالية" className="w-12 h-12 rounded-full object-cover" />
+                  )}
+                  <Input 
+                    type="file" 
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingEditTestimonialImage(true);
+                      try {
+                        const result = await api.upload(file);
+                        setEditingTestimonial({ ...editingTestimonial, image: result.url });
+                        toast({ title: "تم رفع الصورة بنجاح" });
+                      } catch (error: any) {
+                        toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+                      } finally {
+                        setUploadingEditTestimonialImage(false);
+                      }
+                    }}
+                    disabled={uploadingEditTestimonialImage}
+                    data-testid="input-edit-testimonial-image"
+                  />
+                  {uploadingEditTestimonialImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>الترتيب</Label>
+                <Input 
+                  type="number"
+                  value={editingTestimonial.order}
+                  onChange={(e) => setEditingTestimonial({ ...editingTestimonial, order: parseInt(e.target.value) || 1 })}
+                  data-testid="input-edit-testimonial-order"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingTestimonial(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              onClick={() => {
+                if (!editingTestimonial) return;
+                updateTestimonialMutation.mutate({
+                  id: editingTestimonial.id,
+                  data: {
+                    name: editingTestimonial.name,
+                    role: editingTestimonial.role,
+                    content: editingTestimonial.content,
+                    rating: editingTestimonial.rating,
+                    image: editingTestimonial.image,
+                    order: editingTestimonial.order,
+                  },
+                });
+              }}
+              disabled={updateTestimonialMutation.isPending}
+              data-testid="button-save-testimonial"
+            >
+              {updateTestimonialMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 "حفظ التغييرات"

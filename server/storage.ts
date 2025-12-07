@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, type CompanyInfo, type InsertCompanyInfo, type Service, type InsertService, type WhyChooseUs, type InsertWhyChooseUs, type Partner, type InsertPartner, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery, companyInfo, services, whyChooseUs, partners } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, type CompanyInfo, type InsertCompanyInfo, type Service, type InsertService, type WhyChooseUs, type InsertWhyChooseUs, type Partner, type InsertPartner, type Testimonial, type InsertTestimonial, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery, companyInfo, services, whyChooseUs, partners, testimonials } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -76,6 +76,12 @@ export interface IStorage {
   createPartner(partner: InsertPartner): Promise<Partner>;
   updatePartner(id: number, partner: Partial<InsertPartner>): Promise<Partner | undefined>;
   deletePartner(id: number): Promise<boolean>;
+  
+  getTestimonials(): Promise<Testimonial[]>;
+  getTestimonialById(id: number): Promise<Testimonial | undefined>;
+  createTestimonial(testimonial: InsertTestimonial): Promise<Testimonial>;
+  updateTestimonial(id: number, testimonial: Partial<InsertTestimonial>): Promise<Testimonial | undefined>;
+  deleteTestimonial(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -479,6 +485,39 @@ export class DatabaseStorage implements IStorage {
     const existing = await this.getPartnerById(id);
     if (!existing) return false;
     await db.delete(partners).where(eq(partners.id, id));
+    return true;
+  }
+
+  async getTestimonials(): Promise<Testimonial[]> {
+    return await db.select().from(testimonials).orderBy(testimonials.order);
+  }
+
+  async getTestimonialById(id: number): Promise<Testimonial | undefined> {
+    const [testimonial] = await db.select().from(testimonials).where(eq(testimonials.id, id));
+    return testimonial || undefined;
+  }
+
+  async createTestimonial(insertTestimonial: InsertTestimonial): Promise<Testimonial> {
+    const [testimonial] = await db
+      .insert(testimonials)
+      .values(insertTestimonial)
+      .returning();
+    return testimonial;
+  }
+
+  async updateTestimonial(id: number, updateData: Partial<InsertTestimonial>): Promise<Testimonial | undefined> {
+    const [testimonial] = await db
+      .update(testimonials)
+      .set(updateData)
+      .where(eq(testimonials.id, id))
+      .returning();
+    return testimonial || undefined;
+  }
+
+  async deleteTestimonial(id: number): Promise<boolean> {
+    const existing = await this.getTestimonialById(id);
+    if (!existing) return false;
+    await db.delete(testimonials).where(eq(testimonials.id, id));
     return true;
   }
 }

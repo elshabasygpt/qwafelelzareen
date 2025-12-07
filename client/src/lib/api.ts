@@ -143,6 +143,17 @@ type Partner = {
   createdAt: string;
 };
 
+type Testimonial = {
+  id: number;
+  name: string;
+  role: string;
+  content: string;
+  rating: number;
+  image: string;
+  order: number;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -766,6 +777,46 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete partner');
+      }
+      return res.json();
+    },
+  },
+
+  testimonials: {
+    getAll: async (): Promise<Testimonial[]> => {
+      const res = await fetch('/api/testimonials');
+      if (!res.ok) throw new Error('Failed to fetch testimonials');
+      return res.json();
+    },
+    create: async (data: { name: string; role: string; content: string; rating: number; image: string; order?: number }): Promise<Testimonial> => {
+      const res = await fetch('/api/admin/testimonials', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create testimonial');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{ name: string; role: string; content: string; rating: number; image: string; order: number }>): Promise<Testimonial> => {
+      const res = await fetch(`/api/admin/testimonials/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update testimonial');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/testimonials/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete testimonial');
       }
       return res.json();
     },

@@ -1,9 +1,31 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
-import { TESTIMONIALS } from "@/lib/mock-data";
-import { Quote, Star } from "lucide-react";
+import { Quote, Star, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 
 export function TestimonialsSection() {
+  const { data: testimonials, isLoading } = useQuery({
+    queryKey: ['testimonials'],
+    queryFn: api.testimonials.getAll,
+  });
+
+  if (isLoading) {
+    return (
+      <section className="py-20 bg-primary text-white relative overflow-hidden">
+        <div className="container mx-auto px-4 flex justify-center items-center py-20">
+          <Loader2 className="w-8 h-8 animate-spin text-secondary" />
+        </div>
+      </section>
+    );
+  }
+
+  if (!testimonials || testimonials.length === 0) {
+    return null;
+  }
+
+  const sortedTestimonials = [...testimonials].sort((a, b) => a.order - b.order);
+
   return (
     <section className="py-20 bg-primary text-white relative overflow-hidden">
       {/* Decorative patterns */}
@@ -18,7 +40,7 @@ export function TestimonialsSection() {
 
         <Carousel className="w-full max-w-5xl mx-auto" opts={{ align: "center", loop: true }} dir="rtl">
           <CarouselContent>
-            {TESTIMONIALS.map((testimonial) => (
+            {sortedTestimonials.map((testimonial) => (
               <CarouselItem key={testimonial.id} className="md:basis-1/2 lg:basis-1/3 pl-4">
                 <div className="h-full p-2">
                   <Card className="bg-white/5 border-none text-white h-full hover:bg-white/10 transition-colors">
