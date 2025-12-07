@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -368,6 +368,8 @@ export async function registerRoutes(
       if (req.body.daysCount !== undefined) updateData.daysCount = Number(req.body.daysCount);
       if (req.body.gatheringLocationUrl !== undefined) updateData.gatheringLocationUrl = req.body.gatheringLocationUrl || null;
       if (req.body.hotelLocationUrl !== undefined) updateData.hotelLocationUrl = req.body.hotelLocationUrl || null;
+      if (req.body.secondaryImage !== undefined) updateData.secondaryImage = req.body.secondaryImage || null;
+      if (req.body.showPrice !== undefined) updateData.showPrice = Boolean(req.body.showPrice);
 
       const trip = await storage.updateTrip(id, updateData);
       if (!trip) {
@@ -482,6 +484,76 @@ export async function registerRoutes(
       res.json({ message: "تم حذف الميزة بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف الميزة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Trip City Options Routes
+  // ============================================
+
+  // GET /api/trips/:id/city-options - Get trip city options (public)
+  app.get("/api/trips/:id/city-options", async (req, res) => {
+    try {
+      const tripId = parseInt(req.params.id);
+      if (isNaN(tripId)) {
+        return res.status(400).json({ message: "معرف الرحلة غير صالح" });
+      }
+
+      const cityOptions = await storage.getTripCityOptions(tripId);
+      res.json(cityOptions);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب مدن المغادرة", error: error.message });
+    }
+  });
+
+  // POST /api/admin/trips/:id/city-options - Add city option to trip (admin only)
+  app.post("/api/admin/trips/:id/city-options", isAuthenticated, async (req, res) => {
+    try {
+      const tripId = parseInt(req.params.id);
+      if (isNaN(tripId)) {
+        return res.status(400).json({ message: "معرف الرحلة غير صالح" });
+      }
+
+      const trip = await storage.getTripById(tripId);
+      if (!trip) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+
+      const validatedData = insertTripCityOptionSchema.parse({
+        tripId,
+        cityName: req.body.cityName,
+        gatheringLocationUrl: req.body.gatheringLocationUrl || null,
+        price: String(req.body.price),
+      });
+
+      const cityOption = await storage.createTripCityOption(validatedData);
+      res.status(201).json(cityOption);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات المدينة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إضافة المدينة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/trip-city-options/:id - Delete trip city option (admin only)
+  app.delete("/api/admin/trip-city-options/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المدينة غير صالح" });
+      }
+
+      const deleted = await storage.deleteTripCityOption(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "المدينة غير موجودة" });
+      }
+      res.json({ message: "تم حذف المدينة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف المدينة", error: error.message });
     }
   });
 

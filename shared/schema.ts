@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, decimal } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, decimal, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -23,7 +23,16 @@ export const trips = pgTable("trips", {
   daysCount: integer("days_count").notNull().default(3),
   gatheringLocationUrl: text("gathering_location_url"),
   hotelLocationUrl: text("hotel_location_url"),
+  showPrice: boolean("show_price").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const tripCityOptions = pgTable("trip_city_options", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  tripId: integer("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  cityName: text("city_name").notNull(),
+  gatheringLocationUrl: text("gathering_location_url"),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
 });
 
 export const tripFeatures = pgTable("trip_features", {
@@ -79,6 +88,10 @@ export const insertTripFeatureSchema = createInsertSchema(tripFeatures).omit({
   id: true,
 });
 
+export const insertTripCityOptionSchema = createInsertSchema(tripCityOptions).omit({
+  id: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -93,3 +106,6 @@ export type InsertContact = z.infer<typeof insertContactSchema>;
 
 export type TripFeature = typeof tripFeatures.$inferSelect;
 export type InsertTripFeature = z.infer<typeof insertTripFeatureSchema>;
+
+export type TripCityOption = typeof tripCityOptions.$inferSelect;
+export type InsertTripCityOption = z.infer<typeof insertTripCityOptionSchema>;

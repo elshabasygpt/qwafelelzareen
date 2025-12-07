@@ -8,9 +8,11 @@ type Trip = {
   price: string;
   capacity: number;
   image: string;
+  secondaryImage: string | null;
   daysCount: number;
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
+  showPrice: boolean;
 };
 
 type TripFeature = {
@@ -18,6 +20,14 @@ type TripFeature = {
   tripId: number;
   name: string;
   icon: string | null;
+};
+
+type TripCityOption = {
+  id: number;
+  tripId: number;
+  cityName: string;
+  gatheringLocationUrl: string | null;
+  price: string;
 };
 
 type Booking = {
@@ -75,9 +85,11 @@ export const api = {
       price: string;
       capacity: number;
       image: string;
+      secondaryImage?: string;
       daysCount: number;
       gatheringLocationUrl?: string;
       hotelLocationUrl?: string;
+      showPrice?: boolean;
     }) => {
       const res = await fetch('/api/admin/trips', {
         method: 'POST',
@@ -99,9 +111,11 @@ export const api = {
       price: string;
       capacity: number;
       image: string;
+      secondaryImage: string | null;
       daysCount: number;
       gatheringLocationUrl: string | null;
       hotelLocationUrl: string | null;
+      showPrice: boolean;
     }>) => {
       const res = await fetch(`/api/admin/trips/${id}`, {
         method: 'PUT',
@@ -151,6 +165,36 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete trip feature');
+      }
+      return res.json();
+    },
+  },
+  
+  tripCityOptions: {
+    getByTripId: async (tripId: number): Promise<TripCityOption[]> => {
+      const res = await fetch(`/api/trips/${tripId}/city-options`);
+      if (!res.ok) throw new Error('Failed to fetch city options');
+      return res.json();
+    },
+    create: async (tripId: number, data: { cityName: string; gatheringLocationUrl?: string; price: string }) => {
+      const res = await fetch(`/api/admin/trips/${tripId}/city-options`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create city option');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/trip-city-options/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete city option');
       }
       return res.json();
     },
