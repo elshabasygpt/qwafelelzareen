@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, users, trips, bookings, contacts, tripFeatures, tripCityOptions } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -31,6 +31,11 @@ export interface IStorage {
   getContacts(): Promise<Contact[]>;
   createContact(contact: InsertContact): Promise<Contact>;
   deleteContact(id: number): Promise<boolean>;
+  
+  getDepartureCities(): Promise<DepartureCity[]>;
+  createDepartureCity(city: InsertDepartureCity): Promise<DepartureCity>;
+  updateDepartureCity(id: number, city: Partial<InsertDepartureCity>): Promise<DepartureCity | undefined>;
+  deleteDepartureCity(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -176,6 +181,34 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(contacts).where(eq(contacts.id, id));
     if (!existing) return false;
     await db.delete(contacts).where(eq(contacts.id, id));
+    return true;
+  }
+
+  async getDepartureCities(): Promise<DepartureCity[]> {
+    return await db.select().from(departureCities).orderBy(departureCities.name);
+  }
+
+  async createDepartureCity(insertCity: InsertDepartureCity): Promise<DepartureCity> {
+    const [city] = await db
+      .insert(departureCities)
+      .values(insertCity)
+      .returning();
+    return city;
+  }
+
+  async updateDepartureCity(id: number, updateData: Partial<InsertDepartureCity>): Promise<DepartureCity | undefined> {
+    const [city] = await db
+      .update(departureCities)
+      .set(updateData)
+      .where(eq(departureCities.id, id))
+      .returning();
+    return city || undefined;
+  }
+
+  async deleteDepartureCity(id: number): Promise<boolean> {
+    const [existing] = await db.select().from(departureCities).where(eq(departureCities.id, id));
+    if (!existing) return false;
+    await db.delete(departureCities).where(eq(departureCities.id, id));
     return true;
   }
 }

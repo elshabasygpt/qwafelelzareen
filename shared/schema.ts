@@ -70,6 +70,12 @@ export const contacts = pgTable("contacts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const departureCities = pgTable("departure_cities", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -99,6 +105,11 @@ export const insertTripCityOptionSchema = createInsertSchema(tripCityOptions).om
   id: true,
 });
 
+export const insertDepartureCitySchema = createInsertSchema(departureCities).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -116,3 +127,6 @@ export type InsertTripFeature = z.infer<typeof insertTripFeatureSchema>;
 
 export type TripCityOption = typeof tripCityOptions.$inferSelect;
 export type InsertTripCityOption = z.infer<typeof insertTripCityOptionSchema>;
+
+export type DepartureCity = typeof departureCities.$inferSelect;
+export type InsertDepartureCity = z.infer<typeof insertDepartureCitySchema>;

@@ -57,6 +57,12 @@ type Contact = {
   message: string;
 };
 
+type DepartureCity = {
+  id: number;
+  name: string;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -320,6 +326,48 @@ export const api = {
     me: async () => {
       const res = await fetch('/api/auth/me');
       if (!res.ok) return null;
+      return res.json();
+    },
+  },
+  
+  departureCities: {
+    getAll: async (): Promise<DepartureCity[]> => {
+      const res = await fetch('/api/departure-cities');
+      if (!res.ok) throw new Error('Failed to fetch departure cities');
+      return res.json();
+    },
+    create: async (data: { name: string }): Promise<DepartureCity> => {
+      const res = await fetch('/api/admin/departure-cities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create departure city');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: { name: string }): Promise<DepartureCity> => {
+      const res = await fetch(`/api/admin/departure-cities/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update departure city');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/departure-cities/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete departure city');
+      }
       return res.json();
     },
   },

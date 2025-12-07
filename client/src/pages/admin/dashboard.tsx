@@ -90,6 +90,9 @@ export default function AdminDashboard() {
   const [newCityPrice, setNewCityPrice] = useState("");
   const [newTripCities, setNewTripCities] = useState<{ cityName: string; gatheringLocationUrl: string; price: string }[]>([]);
   const [showPriceForm, setShowPriceForm] = useState(true);
+  const [departureCityName, setDepartureCityName] = useState("");
+  const [editingCity, setEditingCity] = useState<{ id: number; name: string } | null>(null);
+  const [deletingCityId, setDeletingCityId] = useState<number | null>(null);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
@@ -116,6 +119,47 @@ export default function AdminDashboard() {
     queryKey: ['trip-city-options', managingCitiesTrip?.id],
     queryFn: () => managingCitiesTrip ? api.tripCityOptions.getByTripId(managingCitiesTrip.id) : Promise.resolve([]),
     enabled: !!managingCitiesTrip,
+  });
+
+  const { data: departureCities, isLoading: departureCitiesLoading } = useQuery({
+    queryKey: ['departure-cities'],
+    queryFn: api.departureCities.getAll,
+  });
+
+  const createDepartureCityMutation = useMutation({
+    mutationFn: api.departureCities.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departure-cities'] });
+      toast({ title: "تمت إضافة المدينة بنجاح" });
+      setDepartureCityName("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة المدينة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateDepartureCityMutation = useMutation({
+    mutationFn: ({ id, name }: { id: number; name: string }) => api.departureCities.update(id, { name }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departure-cities'] });
+      toast({ title: "تم تحديث المدينة بنجاح" });
+      setEditingCity(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث المدينة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteDepartureCityMutation = useMutation({
+    mutationFn: api.departureCities.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departure-cities'] });
+      toast({ title: "تم حذف المدينة بنجاح" });
+      setDeletingCityId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف المدينة", description: error.message, variant: "destructive" });
+    },
   });
 
   const updateStatusMutation = useMutation({
@@ -548,10 +592,11 @@ export default function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs defaultValue="trips" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 max-w-[600px]">
+          <TabsList className="grid w-full grid-cols-4 max-w-[800px]">
             <TabsTrigger value="trips" data-testid="tab-trips">إدارة الرحلات</TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">إدارة الحجوزات</TabsTrigger>
             <TabsTrigger value="contacts" data-testid="tab-contacts">رسائل التواصل</TabsTrigger>
+            <TabsTrigger value="cities" data-testid="tab-cities">مدن المغادرة</TabsTrigger>
           </TabsList>
 
           {/* Trips Management Tab */}
@@ -604,9 +649,12 @@ export default function AdminDashboard() {
                         <SelectValue placeholder="اختر المدينة" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Abha">أبها</SelectItem>
-                        <SelectItem value="Khamis Mushait">خميس مشيط</SelectItem>
-                        <SelectItem value="Jazan">جازان</SelectItem>
+                        {departureCities?.map((city) => (
+                          <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
+                        ))}
+                        {(!departureCities || departureCities.length === 0) && (
+                          <SelectItem value="" disabled>لا توجد مدن - أضف مدن من تبويب "مدن المغادرة"</SelectItem>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
@@ -985,9 +1033,9 @@ export default function AdminDashboard() {
                                         <SelectValue />
                                       </SelectTrigger>
                                       <SelectContent>
-                                        <SelectItem value="Abha">أبها</SelectItem>
-                                        <SelectItem value="Khamis Mushait">خميس مشيط</SelectItem>
-                                        <SelectItem value="Jazan">جازان</SelectItem>
+                                        {departureCities?.map((city) => (
+                                          <SelectItem key={city.id} value={city.name}>{city.name}</SelectItem>
+                                        ))}
                                       </SelectContent>
                                     </Select>
                                   </div>
@@ -1323,8 +1371,168 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Departure Cities Tab */}
+          <TabsContent value="cities">
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MapPin className="w-5 h-5" />
+                  إدارة مدن المغادرة
+                </CardTitle>
+                <CardDescription>إضافة وتعديل وحذف مدن المغادرة المتاحة للرحلات</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Add new city form */}
+                <div className="flex gap-4 items-end">
+                  <div className="flex-1 space-y-2">
+                    <Label>اسم المدينة الجديدة</Label>
+                    <Input 
+                      placeholder="مثال: أبها، خميس مشيط، جازان"
+                      value={departureCityName}
+                      onChange={(e) => setDepartureCityName(e.target.value)}
+                      data-testid="input-departure-city-name"
+                    />
+                  </div>
+                  <Button
+                    onClick={() => createDepartureCityMutation.mutate({ name: departureCityName.trim() })}
+                    disabled={createDepartureCityMutation.isPending || !departureCityName.trim()}
+                    className="gap-2"
+                    data-testid="button-add-departure-city"
+                  >
+                    {createDepartureCityMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <PlusCircle className="w-4 h-4" />
+                    )}
+                    إضافة مدينة
+                  </Button>
+                </div>
+
+                {/* Cities list */}
+                {departureCitiesLoading ? (
+                  <div className="flex justify-center items-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    <span className="mr-3 text-lg">جاري تحميل المدن...</span>
+                  </div>
+                ) : !departureCities || departureCities.length === 0 ? (
+                  <div className="text-center py-20 text-muted-foreground">
+                    <MapPin className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg">لا توجد مدن مضافة حالياً</p>
+                    <p className="text-sm">أضف مدن المغادرة لتظهر في نموذج إنشاء الرحلات</p>
+                  </div>
+                ) : (
+                  <div className="border rounded-lg overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right w-16">#</TableHead>
+                          <TableHead className="text-right">اسم المدينة</TableHead>
+                          <TableHead className="text-right w-40">الإجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {departureCities.map((city, index) => (
+                          <TableRow key={city.id} data-testid={`row-city-${city.id}`}>
+                            <TableCell className="font-medium">{index + 1}</TableCell>
+                            <TableCell>
+                              {editingCity?.id === city.id ? (
+                                <Input 
+                                  value={editingCity.name}
+                                  onChange={(e) => setEditingCity({ ...editingCity, name: e.target.value })}
+                                  className="max-w-xs"
+                                  data-testid={`input-edit-city-${city.id}`}
+                                />
+                              ) : (
+                                <div className="flex items-center gap-2">
+                                  <MapPin className="w-4 h-4 text-primary" />
+                                  <span>{city.name}</span>
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                {editingCity?.id === city.id ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      onClick={() => updateDepartureCityMutation.mutate({ id: city.id, name: editingCity.name.trim() })}
+                                      disabled={updateDepartureCityMutation.isPending || !editingCity.name.trim()}
+                                      data-testid={`button-save-city-${city.id}`}
+                                    >
+                                      {updateDepartureCityMutation.isPending ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                      ) : "حفظ"}
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => setEditingCity(null)}
+                                      data-testid={`button-cancel-edit-city-${city.id}`}
+                                    >
+                                      إلغاء
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => setEditingCity({ id: city.id, name: city.name })}
+                                      data-testid={`button-edit-city-${city.id}`}
+                                    >
+                                      <Pencil className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="destructive"
+                                      onClick={() => setDeletingCityId(city.id)}
+                                      data-testid={`button-delete-city-${city.id}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </main>
+
+      {/* Delete City Confirmation Dialog */}
+      <Dialog open={!!deletingCityId} onOpenChange={(open) => !open && setDeletingCityId(null)}>
+        <DialogContent dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تأكيد حذف المدينة</DialogTitle>
+          </DialogHeader>
+          <p className="py-4">
+            هل أنت متأكد من حذف هذه المدينة؟ لا يمكن التراجع عن هذا الإجراء.
+          </p>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setDeletingCityId(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => deletingCityId && deleteDepartureCityMutation.mutate(deletingCityId)}
+              disabled={deleteDepartureCityMutation.isPending}
+              data-testid="button-confirm-delete-city"
+            >
+              {deleteDepartureCityMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : "تأكيد الحذف"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={!!deleteConfirmId} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>

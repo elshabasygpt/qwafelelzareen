@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -548,6 +548,86 @@ export async function registerRoutes(
       }
 
       const deleted = await storage.deleteTripCityOption(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "المدينة غير موجودة" });
+      }
+      res.json({ message: "تم حذف المدينة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف المدينة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Departure Cities Routes
+  // ============================================
+
+  // GET /api/departure-cities - Get all departure cities (public)
+  app.get("/api/departure-cities", async (_req, res) => {
+    try {
+      const cities = await storage.getDepartureCities();
+      res.json(cities);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المدن", error: error.message });
+    }
+  });
+
+  // POST /api/admin/departure-cities - Add departure city (admin only)
+  app.post("/api/admin/departure-cities", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertDepartureCitySchema.parse(req.body);
+      const city = await storage.createDepartureCity(validatedData);
+      res.status(201).json(city);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات المدينة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      if (error.code === '23505') {
+        return res.status(400).json({ message: "اسم المدينة موجود مسبقاً" });
+      }
+      res.status(500).json({ message: "خطأ في إضافة المدينة", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/departure-cities/:id - Update departure city (admin only)
+  app.put("/api/admin/departure-cities/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المدينة غير صالح" });
+      }
+
+      const validatedData = insertDepartureCitySchema.parse(req.body);
+      const city = await storage.updateDepartureCity(id, validatedData);
+      if (!city) {
+        return res.status(404).json({ message: "المدينة غير موجودة" });
+      }
+      res.json(city);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات المدينة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      if (error.code === '23505') {
+        return res.status(400).json({ message: "اسم المدينة موجود مسبقاً" });
+      }
+      res.status(500).json({ message: "خطأ في تحديث المدينة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/departure-cities/:id - Delete departure city (admin only)
+  app.delete("/api/admin/departure-cities/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المدينة غير صالح" });
+      }
+
+      const deleted = await storage.deleteDepartureCity(id);
       if (!deleted) {
         return res.status(404).json({ message: "المدينة غير موجودة" });
       }
