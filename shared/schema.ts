@@ -69,7 +69,22 @@ export const contacts = pgTable("contacts", {
   phone: text("phone").notNull(),
   subject: text("subject").notNull(),
   message: text("message").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const companyInfo = pgTable("company_info", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  phone1: text("phone1").notNull(),
+  phone2: text("phone2"),
+  email1: text("email1").notNull(),
+  email2: text("email2"),
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  workHoursWeekdays: text("work_hours_weekdays").notNull(),
+  workHoursFriday: text("work_hours_friday"),
+  mapUrl: text("map_url"),
+  whatsapp: text("whatsapp"),
 });
 
 export const departureCities = pgTable("departure_cities", {
@@ -132,6 +147,11 @@ export const insertBookingSchema = createInsertSchema(bookings).omit({
 export const insertContactSchema = createInsertSchema(contacts).omit({
   id: true,
   createdAt: true,
+  isRead: true,
+});
+
+export const insertCompanyInfoSchema = createInsertSchema(companyInfo).omit({
+  id: true,
 });
 
 export const insertTripFeatureSchema = createInsertSchema(tripFeatures).omit({
@@ -191,3 +211,6 @@ export type InsertHotel = z.infer<typeof insertHotelSchema>;
 
 export type Gallery = typeof gallery.$inferSelect;
 export type InsertGallery = z.infer<typeof insertGallerySchema>;
+
+export type CompanyInfo = typeof companyInfo.$inferSelect;
+export type InsertCompanyInfo = z.infer<typeof insertCompanyInfoSchema>;
