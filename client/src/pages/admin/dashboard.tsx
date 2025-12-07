@@ -1274,6 +1274,7 @@ export default function AdminDashboard() {
                           <TableCell>
                             <Badge variant="outline">
                               {booking.roomType === 'shared' ? 'مشتركة' : 
+                               booking.roomType === 'private' ? 'خاصة' :
                                booking.roomType === 'private_double' ? 'ثنائية خاصة' : 
                                booking.roomType === 'private_triple' ? 'ثلاثية خاصة' : 'مشتركة'}
                             </Badge>
