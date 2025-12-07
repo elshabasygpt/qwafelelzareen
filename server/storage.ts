@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -48,6 +48,12 @@ export interface IStorage {
   createHotel(hotel: InsertHotel): Promise<Hotel>;
   updateHotel(id: number, hotel: Partial<InsertHotel>): Promise<Hotel | undefined>;
   deleteHotel(id: number): Promise<boolean>;
+  
+  getGallery(): Promise<Gallery[]>;
+  getGalleryById(id: number): Promise<Gallery | undefined>;
+  createGallery(item: InsertGallery): Promise<Gallery>;
+  updateGallery(id: number, item: Partial<InsertGallery>): Promise<Gallery | undefined>;
+  deleteGallery(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -287,6 +293,39 @@ export class DatabaseStorage implements IStorage {
     const existing = await this.getHotelById(id);
     if (!existing) return false;
     await db.delete(hotels).where(eq(hotels.id, id));
+    return true;
+  }
+
+  async getGallery(): Promise<Gallery[]> {
+    return await db.select().from(gallery).orderBy(desc(gallery.createdAt));
+  }
+
+  async getGalleryById(id: number): Promise<Gallery | undefined> {
+    const [item] = await db.select().from(gallery).where(eq(gallery.id, id));
+    return item || undefined;
+  }
+
+  async createGallery(insertGallery: InsertGallery): Promise<Gallery> {
+    const [item] = await db
+      .insert(gallery)
+      .values(insertGallery)
+      .returning();
+    return item;
+  }
+
+  async updateGallery(id: number, updateData: Partial<InsertGallery>): Promise<Gallery | undefined> {
+    const [item] = await db
+      .update(gallery)
+      .set(updateData)
+      .where(eq(gallery.id, id))
+      .returning();
+    return item || undefined;
+  }
+
+  async deleteGallery(id: number): Promise<boolean> {
+    const existing = await this.getGalleryById(id);
+    if (!existing) return false;
+    await db.delete(gallery).where(eq(gallery.id, id));
     return true;
   }
 }

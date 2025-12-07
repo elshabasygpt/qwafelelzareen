@@ -102,6 +102,17 @@ export const hotels = pgTable("hotels", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const gallery = pgTable("gallery", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  title: text("title").notNull(),
+  type: text("type").notNull(),
+  url: text("url").notNull(),
+  thumbnail: text("thumbnail"),
+  tripName: text("trip_name"),
+  date: text("date"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -146,6 +157,11 @@ export const insertHotelSchema = createInsertSchema(hotels).omit({
   createdAt: true,
 });
 
+export const insertGallerySchema = createInsertSchema(gallery).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -172,3 +188,6 @@ export type InsertFleet = z.infer<typeof insertFleetSchema>;
 
 export type Hotel = typeof hotels.$inferSelect;
 export type InsertHotel = z.infer<typeof insertHotelSchema>;
+
+export type Gallery = typeof gallery.$inferSelect;
+export type InsertGallery = z.infer<typeof insertGallerySchema>;

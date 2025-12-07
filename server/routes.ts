@@ -825,5 +825,96 @@ export async function registerRoutes(
     }
   });
 
+  // ==================== GALLERY ROUTES ====================
+
+  // GET /api/gallery - Get all gallery items (public)
+  app.get("/api/gallery", async (req, res) => {
+    try {
+      const items = await storage.getGallery();
+      res.json(items);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب عناصر المعرض", error: error.message });
+    }
+  });
+
+  // GET /api/gallery/:id - Get gallery item by ID (public)
+  app.get("/api/gallery/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف العنصر غير صالح" });
+      }
+
+      const item = await storage.getGalleryById(id);
+      if (!item) {
+        return res.status(404).json({ message: "العنصر غير موجود" });
+      }
+      res.json(item);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب العنصر", error: error.message });
+    }
+  });
+
+  // POST /api/admin/gallery - Create gallery item (admin only)
+  app.post("/api/admin/gallery", isAuthenticated, async (req, res) => {
+    try {
+      const item = await storage.createGallery({
+        title: req.body.title,
+        type: req.body.type,
+        url: req.body.url,
+        thumbnail: req.body.thumbnail || null,
+        tripName: req.body.tripName || null,
+        date: req.body.date || null,
+      });
+      res.status(201).json(item);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إضافة العنصر", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/gallery/:id - Update gallery item (admin only)
+  app.put("/api/admin/gallery/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف العنصر غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.title !== undefined) updateData.title = req.body.title;
+      if (req.body.type !== undefined) updateData.type = req.body.type;
+      if (req.body.url !== undefined) updateData.url = req.body.url;
+      if (req.body.thumbnail !== undefined) updateData.thumbnail = req.body.thumbnail || null;
+      if (req.body.tripName !== undefined) updateData.tripName = req.body.tripName || null;
+      if (req.body.date !== undefined) updateData.date = req.body.date || null;
+
+      const item = await storage.updateGallery(id, updateData);
+      if (!item) {
+        return res.status(404).json({ message: "العنصر غير موجود" });
+      }
+      res.json(item);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث العنصر", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/gallery/:id - Delete gallery item (admin only)
+  app.delete("/api/admin/gallery/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف العنصر غير صالح" });
+      }
+
+      const deleted = await storage.deleteGallery(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "العنصر غير موجود" });
+      }
+      res.json({ message: "تم حذف العنصر بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف العنصر", error: error.message });
+    }
+  });
+
   return httpServer;
 }
