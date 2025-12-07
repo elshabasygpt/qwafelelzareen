@@ -49,6 +49,7 @@ export const bookings = pgTable("bookings", {
   tripId: integer("trip_id").notNull().references(() => trips.id),
   customerName: text("customer_name").notNull(),
   nationalId: text("national_id").notNull(),
+  nationality: text("nationality"),
   phone: text("phone").notNull(),
   passengersCount: integer("passengers_count").notNull(),
   adultsCount: integer("adults_count").notNull().default(1),

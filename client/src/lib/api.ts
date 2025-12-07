@@ -37,13 +37,14 @@ type Booking = {
   tripId: number;
   customerName: string;
   nationalId: string;
+  nationality: string | null;
   phone: string;
   passengersCount: number;
   adultsCount: number;
   childrenCount: number;
   childrenAges: string | null;
   departureCity: string | null;
-  roomType: 'shared' | 'private_double' | 'private_triple';
+  roomType: 'shared' | 'private';
   status: 'pending' | 'confirmed' | 'cancelled';
   createdAt: string;
 };
@@ -222,6 +223,7 @@ export const api = {
       tripId: number;
       customerName: string;
       nationalId: string;
+      nationality?: string;
       phone: string;
       passengersCount: number;
       adultsCount: number;

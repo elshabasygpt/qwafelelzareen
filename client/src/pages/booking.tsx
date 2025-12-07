@@ -28,11 +28,12 @@ type TripCityOption = {
 const bookingSchema = z.object({
   fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
   nationalId: z.string().length(10, "رقم الهوية يجب أن يكون 10 أرقام"),
+  nationality: z.string().min(2, "يرجى تحديد الجنسية"),
   phone: z.string().regex(/^05\d{8}$/, "رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام"),
   adultsCount: z.coerce.number().min(1, "يجب وجود شخص بالغ واحد على الأقل").max(10, "الحد الأقصى 10 أشخاص"),
   childrenCount: z.coerce.number().min(0, "لا يمكن أن يكون عدد الأطفال سالباً").max(10, "الحد الأقصى 10 أطفال"),
   departureCity: z.string().optional(),
-  roomType: z.enum(["shared", "private_double", "private_triple"]).default("shared"),
+  roomType: z.enum(["shared", "private"]).default("shared"),
 });
 
 type BookingFormValues = z.infer<typeof bookingSchema>;
@@ -153,26 +154,30 @@ export default function Booking() {
     return trip ? parseFloat(trip.price) : 0;
   };
 
+  const getPrivateRoomPrice = () => {
+    if (!trip) return 0;
+    if (trip.privateDoubleRoomPrice) return parseFloat(trip.privateDoubleRoomPrice);
+    if (trip.privateTripleRoomPrice) return parseFloat(trip.privateTripleRoomPrice);
+    return getBasePrice();
+  };
+
   const getCurrentPrice = () => {
     if (!trip) return 0;
     
-    if (selectedRoomType === "private_double" && trip.privateDoubleRoomPrice) {
-      return parseFloat(trip.privateDoubleRoomPrice);
-    }
-    if (selectedRoomType === "private_triple" && trip.privateTripleRoomPrice) {
-      return parseFloat(trip.privateTripleRoomPrice);
+    if (selectedRoomType === "private") {
+      return getPrivateRoomPrice();
     }
     return getBasePrice();
   };
 
   const currentPrice = getCurrentPrice();
   const totalPassengers = adultsCount + childrenCountValue;
+  const hasPrivateRoomOption = trip?.privateDoubleRoomPrice || trip?.privateTripleRoomPrice;
 
   const getRoomTypeName = (type: string) => {
     switch (type) {
       case "shared": return "غرفة مشتركة";
-      case "private_double": return "غرفة خاصة ثنائية";
-      case "private_triple": return "غرفة خاصة ثلاثية";
+      case "private": return "غرفة خاصة";
       default: return "غرفة مشتركة";
     }
   };
@@ -209,6 +214,7 @@ export default function Booking() {
       tripId,
       customerName: data.fullName,
       nationalId: data.nationalId,
+      nationality: data.nationality,
       phone: data.phone,
       passengersCount: data.adultsCount + data.childrenCount,
       adultsCount: data.adultsCount,
@@ -436,36 +442,19 @@ export default function Booking() {
                                         <span className="text-secondary font-bold">{getBasePrice()} ر.س</span>
                                       )}
                                     </div>
-                                    <p className="text-sm text-muted-foreground">السعر الأساسي للرحلة</p>
                                   </Label>
                                 </div>
                                 
-                                {trip.privateDoubleRoomPrice && (
+                                {hasPrivateRoomOption && (
                                   <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
-                                    <RadioGroupItem value="private_double" id="private_double" data-testid="radio-double-room" />
-                                    <Label htmlFor="private_double" className="flex-1 cursor-pointer">
+                                    <RadioGroupItem value="private" id="private" data-testid="radio-private-room" />
+                                    <Label htmlFor="private" className="flex-1 cursor-pointer">
                                       <div className="flex justify-between items-center">
-                                        <span className="font-medium">غرفة خاصة ثنائية</span>
+                                        <span className="font-medium">غرفة خاصة</span>
                                         {trip.showPrice && (
-                                          <span className="text-secondary font-bold">{trip.privateDoubleRoomPrice} ر.س</span>
+                                          <span className="text-secondary font-bold">{getPrivateRoomPrice()} ر.س</span>
                                         )}
                                       </div>
-                                      <p className="text-sm text-muted-foreground">غرفة خاصة لشخصين</p>
-                                    </Label>
-                                  </div>
-                                )}
-                                
-                                {trip.privateTripleRoomPrice && (
-                                  <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
-                                    <RadioGroupItem value="private_triple" id="private_triple" data-testid="radio-triple-room" />
-                                    <Label htmlFor="private_triple" className="flex-1 cursor-pointer">
-                                      <div className="flex justify-between items-center">
-                                        <span className="font-medium">غرفة خاصة ثلاثية</span>
-                                        {trip.showPrice && (
-                                          <span className="text-secondary font-bold">{trip.privateTripleRoomPrice} ر.س</span>
-                                        )}
-                                      </div>
-                                      <p className="text-sm text-muted-foreground">غرفة خاصة لثلاثة أشخاص</p>
                                     </Label>
                                   </div>
                                 )}
@@ -499,6 +488,20 @@ export default function Booking() {
                               <FormLabel>رقم الهوية / الإقامة</FormLabel>
                               <FormControl>
                                 <Input placeholder="10xxxxxxxxx" {...field} data-testid="input-national-id" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="nationality"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>الجنسية</FormLabel>
+                              <FormControl>
+                                <Input placeholder="مثال: سعودي" {...field} data-testid="input-nationality" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
