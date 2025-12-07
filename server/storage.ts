@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, type CompanyInfo, type InsertCompanyInfo, type Service, type InsertService, type WhyChooseUs, type InsertWhyChooseUs, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery, companyInfo, services, whyChooseUs } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, type CompanyInfo, type InsertCompanyInfo, type Service, type InsertService, type WhyChooseUs, type InsertWhyChooseUs, type Partner, type InsertPartner, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery, companyInfo, services, whyChooseUs, partners } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -70,6 +70,12 @@ export interface IStorage {
   createWhyChooseUs(item: InsertWhyChooseUs): Promise<WhyChooseUs>;
   updateWhyChooseUs(id: number, item: Partial<InsertWhyChooseUs>): Promise<WhyChooseUs | undefined>;
   deleteWhyChooseUs(id: number): Promise<boolean>;
+  
+  getPartners(): Promise<Partner[]>;
+  getPartnerById(id: number): Promise<Partner | undefined>;
+  createPartner(partner: InsertPartner): Promise<Partner>;
+  updatePartner(id: number, partner: Partial<InsertPartner>): Promise<Partner | undefined>;
+  deletePartner(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -440,6 +446,39 @@ export class DatabaseStorage implements IStorage {
     const existing = await this.getWhyChooseUsById(id);
     if (!existing) return false;
     await db.delete(whyChooseUs).where(eq(whyChooseUs.id, id));
+    return true;
+  }
+
+  async getPartners(): Promise<Partner[]> {
+    return await db.select().from(partners).orderBy(partners.order);
+  }
+
+  async getPartnerById(id: number): Promise<Partner | undefined> {
+    const [partner] = await db.select().from(partners).where(eq(partners.id, id));
+    return partner || undefined;
+  }
+
+  async createPartner(insertPartner: InsertPartner): Promise<Partner> {
+    const [partner] = await db
+      .insert(partners)
+      .values(insertPartner)
+      .returning();
+    return partner;
+  }
+
+  async updatePartner(id: number, updateData: Partial<InsertPartner>): Promise<Partner | undefined> {
+    const [partner] = await db
+      .update(partners)
+      .set(updateData)
+      .where(eq(partners.id, id))
+      .returning();
+    return partner || undefined;
+  }
+
+  async deletePartner(id: number): Promise<boolean> {
+    const existing = await this.getPartnerById(id);
+    if (!existing) return false;
+    await db.delete(partners).where(eq(partners.id, id));
     return true;
   }
 }

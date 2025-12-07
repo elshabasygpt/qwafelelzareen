@@ -149,6 +149,16 @@ export const whyChooseUs = pgTable("why_choose_us", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const partners = pgTable("partners", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  image: text("image").notNull(),
+  type: text("type").notNull(),
+  order: integer("order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -213,6 +223,11 @@ export const insertWhyChooseUsSchema = createInsertSchema(whyChooseUs).omit({
   createdAt: true,
 });
 
+export const insertPartnerSchema = createInsertSchema(partners).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -251,3 +266,6 @@ export type InsertService = z.infer<typeof insertServiceSchema>;
 
 export type WhyChooseUs = typeof whyChooseUs.$inferSelect;
 export type InsertWhyChooseUs = z.infer<typeof insertWhyChooseUsSchema>;
+
+export type Partner = typeof partners.$inferSelect;
+export type InsertPartner = z.infer<typeof insertPartnerSchema>;
