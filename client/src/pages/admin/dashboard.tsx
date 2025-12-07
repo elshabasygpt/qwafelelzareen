@@ -170,11 +170,16 @@ export default function AdminDashboard() {
     tripName: "",
     date: "",
   });
+  const [pendingGalleryImages, setPendingGalleryImages] = useState<{ url: string; title: string }[]>([]);
+  const [pendingGalleryVideos, setPendingGalleryVideos] = useState<{ url: string; title: string; thumbnail: string }[]>([]);
+  const [newVideoUrl, setNewVideoUrl] = useState("");
+  const [newVideoTitle, setNewVideoTitle] = useState("");
   const [editingGallery, setEditingGallery] = useState<Gallery | null>(null);
   const [uploadingGalleryImage, setUploadingGalleryImage] = useState(false);
   const [uploadingEditGalleryImage, setUploadingEditGalleryImage] = useState(false);
   const [uploadingGalleryThumbnail, setUploadingGalleryThumbnail] = useState(false);
   const [uploadingEditGalleryThumbnail, setUploadingEditGalleryThumbnail] = useState(false);
+  const [creatingBatchGallery, setCreatingBatchGallery] = useState(false);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
@@ -797,32 +802,64 @@ export default function AdminDashboard() {
   };
 
   const handleGalleryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
     
     if (isEdit) {
+      const file = files[0];
       setUploadingEditGalleryImage(true);
+      try {
+        const result = await api.upload(file);
+        if (editingGallery) {
+          setEditingGallery({ ...editingGallery, url: result.url });
+        }
+        toast({ title: "تم رفع الصورة بنجاح" });
+      } catch (error: any) {
+        toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+      } finally {
+        setUploadingEditGalleryImage(false);
+      }
     } else {
       setUploadingGalleryImage(true);
-    }
-    
-    try {
-      const result = await api.upload(file);
-      if (isEdit && editingGallery) {
-        setEditingGallery({ ...editingGallery, url: result.url });
-      } else {
-        setGalleryForm({ ...galleryForm, url: result.url });
-      }
-      toast({ title: "تم رفع الصورة بنجاح" });
-    } catch (error: any) {
-      toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
-    } finally {
-      if (isEdit) {
-        setUploadingEditGalleryImage(false);
-      } else {
+      try {
+        const uploadedImages: { url: string; title: string }[] = [];
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const result = await api.upload(file);
+          uploadedImages.push({ url: result.url, title: `صورة ${pendingGalleryImages.length + i + 1}` });
+        }
+        setPendingGalleryImages([...pendingGalleryImages, ...uploadedImages]);
+        toast({ title: `تم رفع ${files.length} صورة بنجاح` });
+      } catch (error: any) {
+        toast({ title: "خطأ في رفع الصور", description: error.message, variant: "destructive" });
+      } finally {
         setUploadingGalleryImage(false);
       }
     }
+    e.target.value = '';
+  };
+
+  const handleAddVideoUrl = () => {
+    if (!newVideoUrl.trim()) {
+      toast({ title: "يرجى إدخال رابط الفيديو", variant: "destructive" });
+      return;
+    }
+    setPendingGalleryVideos([...pendingGalleryVideos, { 
+      url: newVideoUrl.trim(), 
+      title: newVideoTitle.trim() || `فيديو ${pendingGalleryVideos.length + 1}`,
+      thumbnail: ""
+    }]);
+    setNewVideoUrl("");
+    setNewVideoTitle("");
+    toast({ title: "تمت إضافة رابط الفيديو" });
+  };
+
+  const handleRemovePendingImage = (index: number) => {
+    setPendingGalleryImages(pendingGalleryImages.filter((_, i) => i !== index));
+  };
+
+  const handleRemovePendingVideo = (index: number) => {
+    setPendingGalleryVideos(pendingGalleryVideos.filter((_, i) => i !== index));
   };
 
   const handleGalleryThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
@@ -854,19 +891,60 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleCreateGallery = () => {
-    if (!galleryForm.title || !galleryForm.url) {
-      toast({ title: "يرجى ملء العنوان ورابط الوسائط", variant: "destructive" });
+  const handleCreateGallery = async () => {
+    const totalItems = pendingGalleryImages.length + pendingGalleryVideos.length;
+    if (totalItems === 0) {
+      toast({ title: "يرجى إضافة صور أو فيديوهات أولاً", variant: "destructive" });
       return;
     }
-    createGalleryMutation.mutate({
-      title: galleryForm.title,
-      type: galleryForm.type,
-      url: galleryForm.url,
-      thumbnail: galleryForm.thumbnail || undefined,
-      tripName: galleryForm.tripName || undefined,
-      date: galleryForm.date || undefined,
-    });
+    
+    const hasEmptyImageTitle = pendingGalleryImages.some(img => !img.title.trim());
+    const hasEmptyVideoTitle = pendingGalleryVideos.some(vid => !vid.title.trim());
+    const hasEmptyVideoUrl = pendingGalleryVideos.some(vid => !vid.url.trim());
+    
+    if (hasEmptyImageTitle || hasEmptyVideoTitle) {
+      toast({ title: "يرجى ملء جميع العناوين", variant: "destructive" });
+      return;
+    }
+    
+    if (hasEmptyVideoUrl) {
+      toast({ title: "يرجى ملء جميع روابط الفيديو", variant: "destructive" });
+      return;
+    }
+    
+    setCreatingBatchGallery(true);
+    try {
+      for (const image of pendingGalleryImages) {
+        await api.gallery.create({
+          title: image.title,
+          type: 'image',
+          url: image.url,
+          tripName: galleryForm.tripName || undefined,
+          date: galleryForm.date || undefined,
+        });
+      }
+      
+      for (const video of pendingGalleryVideos) {
+        await api.gallery.create({
+          title: video.title,
+          type: 'video',
+          url: video.url,
+          thumbnail: video.thumbnail || undefined,
+          tripName: galleryForm.tripName || undefined,
+          date: galleryForm.date || undefined,
+        });
+      }
+      
+      queryClient.invalidateQueries({ queryKey: ['gallery'] });
+      toast({ title: `تمت إضافة ${totalItems} عنصر للمعرض بنجاح` });
+      setPendingGalleryImages([]);
+      setPendingGalleryVideos([]);
+      setGalleryForm({ title: "", type: "image", url: "", thumbnail: "", tripName: "", date: "" });
+    } catch (error: any) {
+      toast({ title: "خطأ في إضافة العناصر", description: error.message, variant: "destructive" });
+    } finally {
+      setCreatingBatchGallery(false);
+    }
   };
 
   const handleUpdateGallery = () => {
@@ -2477,40 +2555,14 @@ export default function AdminDashboard() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <PlusCircle className="w-5 h-5" />
-                  إضافة عنصر للمعرض
+                  إضافة للمعرض
                 </CardTitle>
-                <CardDescription>أضف صور أو فيديوهات من رحلات العمرة</CardDescription>
+                <CardDescription>أضف عدة صور وفيديوهات يوتيوب في نفس الوقت</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>العنوان</Label>
-                    <Input 
-                      placeholder="مثال: لحظات روحانية في الحرم" 
-                      value={galleryForm.title}
-                      onChange={(e) => setGalleryForm({ ...galleryForm, title: e.target.value })}
-                      data-testid="input-gallery-title"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>نوع الوسائط</Label>
-                    <Select 
-                      value={galleryForm.type} 
-                      onValueChange={(val: 'image' | 'video') => setGalleryForm({ ...galleryForm, type: val })}
-                    >
-                      <SelectTrigger data-testid="select-gallery-type">
-                        <SelectValue placeholder="اختر النوع" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="image">صورة</SelectItem>
-                        <SelectItem value="video">فيديو</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>اسم الرحلة (اختياري)</Label>
+                    <Label>اسم الرحلة (اختياري - يُطبق على جميع العناصر)</Label>
                     <Input 
                       placeholder="مثال: رحلة نهاية الأسبوع" 
                       value={galleryForm.tripName}
@@ -2519,7 +2571,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>التاريخ (اختياري)</Label>
+                    <Label>التاريخ (اختياري - يُطبق على جميع العناصر)</Label>
                     <Input 
                       type="date"
                       value={galleryForm.date}
@@ -2528,68 +2580,185 @@ export default function AdminDashboard() {
                     />
                   </div>
                 </div>
-                {galleryForm.type === 'image' ? (
-                  <div className="space-y-2">
-                    <Label>رفع صورة</Label>
-                    <div className="flex items-center gap-4">
-                      <Input 
-                        type="file" 
-                        accept="image/*"
-                        onChange={(e) => handleGalleryImageUpload(e)}
-                        disabled={uploadingGalleryImage}
-                        className="flex-1"
-                        data-testid="input-gallery-image"
-                      />
-                      {uploadingGalleryImage && <Loader2 className="w-5 h-5 animate-spin" />}
-                      {galleryForm.url && (
-                        <img src={galleryForm.url} alt="معاينة" className="w-16 h-16 object-cover rounded" />
-                      )}
-                    </div>
+
+                <div className="border rounded-lg p-4 space-y-4">
+                  <Label className="text-base font-semibold flex items-center gap-2">
+                    <Upload className="w-4 h-4" />
+                    رفع الصور
+                  </Label>
+                  <div className="flex items-center gap-4">
+                    <Input 
+                      type="file" 
+                      accept="image/*"
+                      multiple
+                      onChange={(e) => handleGalleryImageUpload(e)}
+                      disabled={uploadingGalleryImage}
+                      className="flex-1"
+                      data-testid="input-gallery-images"
+                    />
+                    {uploadingGalleryImage && (
+                      <div className="flex items-center gap-2">
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span className="text-sm text-muted-foreground">جاري الرفع...</span>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="space-y-4">
+                  {pendingGalleryImages.length > 0 && (
                     <div className="space-y-2">
-                      <Label>رابط الفيديو (يوتيوب)</Label>
+                      <Label className="text-sm text-muted-foreground">الصور المضافة ({pendingGalleryImages.length})</Label>
+                      <div className="flex flex-wrap gap-3">
+                        {pendingGalleryImages.map((img, index) => (
+                          <div key={index} className="relative group">
+                            <img src={img.url} alt={img.title} className="w-20 h-20 object-cover rounded-lg border" />
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePendingImage(index)}
+                              className="absolute -top-2 -right-2 bg-destructive text-white rounded-full w-6 h-6 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+                              data-testid={`button-remove-pending-image-${index}`}
+                            >
+                              ×
+                            </button>
+                            <Input
+                              value={img.title}
+                              onChange={(e) => {
+                                const updated = [...pendingGalleryImages];
+                                updated[index].title = e.target.value;
+                                setPendingGalleryImages(updated);
+                              }}
+                              className="mt-1 text-xs h-7"
+                              placeholder="عنوان الصورة"
+                              data-testid={`input-pending-image-title-${index}`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="border rounded-lg p-4 space-y-4">
+                  <Label className="text-base font-semibold flex items-center gap-2">
+                    <Link className="w-4 h-4" />
+                    إضافة فيديوهات يوتيوب
+                  </Label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-sm">رابط الفيديو</Label>
                       <Input 
                         type="url"
                         placeholder="https://www.youtube.com/watch?v=..."
-                        value={galleryForm.url}
-                        onChange={(e) => setGalleryForm({ ...galleryForm, url: e.target.value })}
+                        value={newVideoUrl}
+                        onChange={(e) => setNewVideoUrl(e.target.value)}
                         data-testid="input-gallery-video-url"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>صورة مصغرة للفيديو (اختياري)</Label>
-                      <div className="flex items-center gap-4">
+                      <Label className="text-sm">عنوان الفيديو (اختياري)</Label>
+                      <div className="flex gap-2">
                         <Input 
-                          type="file" 
-                          accept="image/*"
-                          onChange={(e) => handleGalleryThumbnailUpload(e)}
-                          disabled={uploadingGalleryThumbnail}
-                          className="flex-1"
-                          data-testid="input-gallery-thumbnail"
+                          placeholder="مثال: جولة في الحرم المكي"
+                          value={newVideoTitle}
+                          onChange={(e) => setNewVideoTitle(e.target.value)}
+                          onKeyPress={(e) => e.key === 'Enter' && handleAddVideoUrl()}
+                          data-testid="input-gallery-video-title"
                         />
-                        {uploadingGalleryThumbnail && <Loader2 className="w-5 h-5 animate-spin" />}
-                        {galleryForm.thumbnail && (
-                          <img src={galleryForm.thumbnail} alt="معاينة" className="w-16 h-16 object-cover rounded" />
-                        )}
+                        <Button type="button" onClick={handleAddVideoUrl} data-testid="button-add-video-url">
+                          <PlusCircle className="w-4 h-4" />
+                        </Button>
                       </div>
                     </div>
                   </div>
-                )}
-                <Button 
-                  onClick={handleCreateGallery}
-                  disabled={createGalleryMutation.isPending || !galleryForm.title || !galleryForm.url}
-                  className="gap-2"
-                  data-testid="button-create-gallery"
-                >
-                  {createGalleryMutation.isPending ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <PlusCircle className="w-4 h-4" />
+                  {pendingGalleryVideos.length > 0 && (
+                    <div className="space-y-2">
+                      <Label className="text-sm text-muted-foreground">الفيديوهات المضافة ({pendingGalleryVideos.length})</Label>
+                      <div className="space-y-3">
+                        {pendingGalleryVideos.map((video, index) => (
+                          <div key={index} className="p-3 border rounded-lg bg-muted/30 space-y-2">
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 bg-muted rounded flex items-center justify-center overflow-hidden">
+                                {video.thumbnail ? (
+                                  <img src={video.thumbnail} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  <span className="text-xl">🎬</span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <Input
+                                  value={video.title}
+                                  onChange={(e) => {
+                                    const updated = [...pendingGalleryVideos];
+                                    updated[index].title = e.target.value;
+                                    setPendingGalleryVideos(updated);
+                                  }}
+                                  className="h-8 text-sm"
+                                  placeholder="عنوان الفيديو"
+                                  data-testid={`input-pending-video-title-${index}`}
+                                />
+                                <p className="text-xs text-muted-foreground truncate mt-1" dir="ltr">{video.url}</p>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRemovePendingVideo(index)}
+                                data-testid={`button-remove-pending-video-${index}`}
+                              >
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Label className="text-xs whitespace-nowrap">صورة مصغرة:</Label>
+                              <Input
+                                type="file"
+                                accept="image/*"
+                                className="h-8 text-xs"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  try {
+                                    const result = await api.upload(file);
+                                    const updated = [...pendingGalleryVideos];
+                                    updated[index].thumbnail = result.url;
+                                    setPendingGalleryVideos(updated);
+                                    toast({ title: "تم رفع الصورة المصغرة" });
+                                  } catch (error: any) {
+                                    toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+                                  }
+                                }}
+                                data-testid={`input-pending-video-thumbnail-${index}`}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
-                  إضافة للمعرض
-                </Button>
+                </div>
+
+                {(pendingGalleryImages.length > 0 || pendingGalleryVideos.length > 0) && (
+                  <div className="bg-muted/50 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium">إجمالي العناصر: {pendingGalleryImages.length + pendingGalleryVideos.length}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {pendingGalleryImages.length} صورة، {pendingGalleryVideos.length} فيديو
+                        </p>
+                      </div>
+                      <Button 
+                        onClick={handleCreateGallery}
+                        disabled={creatingBatchGallery}
+                        className="gap-2"
+                        data-testid="button-create-gallery"
+                      >
+                        {creatingBatchGallery ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <PlusCircle className="w-4 h-4" />
+                        )}
+                        إضافة الكل للمعرض
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
