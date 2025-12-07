@@ -914,12 +914,13 @@ export default function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs defaultValue="trips" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5 max-w-[1000px]">
+          <TabsList className="grid w-full grid-cols-6 max-w-[1200px]">
             <TabsTrigger value="trips" data-testid="tab-trips">إدارة الرحلات</TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">إدارة الحجوزات</TabsTrigger>
             <TabsTrigger value="contacts" data-testid="tab-contacts">رسائل التواصل</TabsTrigger>
             <TabsTrigger value="cities" data-testid="tab-cities">مدن المغادرة</TabsTrigger>
             <TabsTrigger value="fleet" data-testid="tab-fleet">الأسطول</TabsTrigger>
+            <TabsTrigger value="hotels" data-testid="tab-hotels">الفنادق</TabsTrigger>
           </TabsList>
 
           {/* Trips Management Tab */}
@@ -2057,6 +2058,260 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Hotels Management Tab */}
+          <TabsContent value="hotels" className="space-y-6">
+            {/* Add New Hotel Form */}
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  إضافة فندق جديد
+                </CardTitle>
+                <CardDescription>أدخل تفاصيل الفندق الجديد ليتم عرضه في الموقع</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>اسم الفندق</Label>
+                    <Input 
+                      placeholder="مثال: فندق المروة رويال" 
+                      value={hotelForm.name}
+                      onChange={(e) => setHotelForm({ ...hotelForm, name: e.target.value })}
+                      data-testid="input-hotel-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>المدينة</Label>
+                    <Select 
+                      value={hotelForm.city} 
+                      onValueChange={(val) => setHotelForm({ ...hotelForm, city: val })}
+                    >
+                      <SelectTrigger data-testid="select-hotel-city">
+                        <SelectValue placeholder="اختر المدينة" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="مكة المكرمة">مكة المكرمة</SelectItem>
+                        <SelectItem value="المدينة المنورة">المدينة المنورة</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>الوصف</Label>
+                  <Input 
+                    placeholder="وصف الفندق ومميزاته" 
+                    value={hotelForm.description}
+                    onChange={(e) => setHotelForm({ ...hotelForm, description: e.target.value })}
+                    data-testid="input-hotel-description"
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>تصنيف النجوم</Label>
+                    <Select 
+                      value={hotelForm.stars} 
+                      onValueChange={(val) => setHotelForm({ ...hotelForm, stars: val })}
+                    >
+                      <SelectTrigger data-testid="select-hotel-stars">
+                        <SelectValue placeholder="اختر التصنيف" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="5">5 نجوم</SelectItem>
+                        <SelectItem value="4">4 نجوم</SelectItem>
+                        <SelectItem value="3">3 نجوم</SelectItem>
+                        <SelectItem value="2">2 نجوم</SelectItem>
+                        <SelectItem value="1">1 نجمة</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>المسافة إلى الحرم</Label>
+                    <Input 
+                      placeholder="مثال: 200 متر" 
+                      value={hotelForm.distanceToHaram}
+                      onChange={(e) => setHotelForm({ ...hotelForm, distanceToHaram: e.target.value })}
+                      data-testid="input-hotel-distance"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>رابط الموقع على الخريطة (اختياري)</Label>
+                  <Input 
+                    type="url"
+                    placeholder="https://maps.google.com/..." 
+                    value={hotelForm.locationUrl}
+                    onChange={(e) => setHotelForm({ ...hotelForm, locationUrl: e.target.value })}
+                    data-testid="input-hotel-location"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>المميزات</Label>
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="أضف ميزة جديدة" 
+                      value={newHotelFeature}
+                      onChange={(e) => setNewHotelFeature(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && handleAddHotelFeature()}
+                      data-testid="input-hotel-feature"
+                    />
+                    <Button type="button" onClick={handleAddHotelFeature} data-testid="button-add-hotel-feature">
+                      <PlusCircle className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  {hotelForm.features.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {hotelForm.features.map((feature, index) => (
+                        <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
+                          {feature}
+                          <button 
+                            onClick={() => handleRemoveHotelFeature(index)}
+                            className="hover:text-destructive"
+                            data-testid={`button-remove-hotel-feature-${index}`}
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label>صور الفندق</Label>
+                  <div className="flex items-center gap-4">
+                    <Input 
+                      type="file" 
+                      accept="image/*"
+                      onChange={(e) => handleHotelImageUpload(e)}
+                      disabled={uploadingHotelImage}
+                      data-testid="input-hotel-image"
+                    />
+                    {uploadingHotelImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                  </div>
+                  {hotelForm.images.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {hotelForm.images.map((img, index) => (
+                        <div key={index} className="relative group">
+                          <img src={img} alt={`صورة ${index + 1}`} className="w-16 h-16 object-cover rounded" />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHotelImage(index)}
+                            className="absolute -top-2 -right-2 bg-destructive text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                            data-testid={`button-remove-hotel-image-${index}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <Button 
+                  onClick={handleCreateHotel}
+                  disabled={createHotelMutation.isPending || !hotelForm.name || !hotelForm.description || !hotelForm.distanceToHaram}
+                  className="w-full gap-2"
+                  data-testid="button-create-hotel"
+                >
+                  {createHotelMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة الفندق
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Hotels List */}
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle>قائمة الفنادق</CardTitle>
+                <CardDescription>عرض وإدارة الفنادق المتاحة</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {hotelsLoading ? (
+                  <div className="flex justify-center items-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    <span className="mr-3 text-lg">جاري تحميل الفنادق...</span>
+                  </div>
+                ) : !hotels || hotels.length === 0 ? (
+                  <div className="text-center py-20 text-muted-foreground">
+                    <Hotel className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg">لا توجد فنادق حالياً</p>
+                  </div>
+                ) : (
+                  <div className="rounded-md border overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right w-20">الصورة</TableHead>
+                          <TableHead className="text-right">الاسم</TableHead>
+                          <TableHead className="text-right">المدينة</TableHead>
+                          <TableHead className="text-right">التصنيف</TableHead>
+                          <TableHead className="text-right">المسافة للحرم</TableHead>
+                          <TableHead className="text-right w-32">إجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {hotels.map((hotel: Hotel) => (
+                          <TableRow key={hotel.id} data-testid={`row-hotel-${hotel.id}`}>
+                            <TableCell>
+                              {hotel.images && hotel.images.length > 0 ? (
+                                <div className="relative">
+                                  <img src={hotel.images[0]} alt={hotel.name} className="w-16 h-12 object-cover rounded" />
+                                  {hotel.images.length > 1 && (
+                                    <span className="absolute -top-1 -right-1 bg-primary text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                                      {hotel.images.length}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="w-16 h-12 bg-muted rounded flex items-center justify-center">
+                                  <Hotel className="w-6 h-6 text-muted-foreground" />
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-medium">{hotel.name}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{hotel.city}</Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-1">
+                                {Array.from({ length: hotel.stars }).map((_, i) => (
+                                  <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                                ))}
+                              </div>
+                            </TableCell>
+                            <TableCell>{hotel.distanceToHaram}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setEditingHotel(hotel)}
+                                  data-testid={`button-edit-hotel-${hotel.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'hotel', id: hotel.id })}
+                                  data-testid={`button-delete-hotel-${hotel.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </main>
 
@@ -2198,6 +2453,172 @@ export default function AdminDashboard() {
         </DialogContent>
       </Dialog>
 
+      {/* Edit Hotel Dialog */}
+      <Dialog open={!!editingHotel} onOpenChange={(open) => {
+        if (!open) {
+          setEditingHotel(null);
+          setEditHotelNewFeature("");
+        }
+      }}>
+        <DialogContent dir="rtl" className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              تعديل الفندق
+            </DialogTitle>
+          </DialogHeader>
+          {editingHotel && (
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>اسم الفندق</Label>
+                  <Input 
+                    value={editingHotel.name}
+                    onChange={(e) => setEditingHotel({ ...editingHotel, name: e.target.value })}
+                    data-testid="input-edit-hotel-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>المدينة</Label>
+                  <Select 
+                    value={editingHotel.city} 
+                    onValueChange={(val) => setEditingHotel({ ...editingHotel, city: val })}
+                  >
+                    <SelectTrigger data-testid="select-edit-hotel-city">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="مكة المكرمة">مكة المكرمة</SelectItem>
+                      <SelectItem value="المدينة المنورة">المدينة المنورة</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>الوصف</Label>
+                <Input 
+                  value={editingHotel.description}
+                  onChange={(e) => setEditingHotel({ ...editingHotel, description: e.target.value })}
+                  data-testid="input-edit-hotel-description"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>تصنيف النجوم</Label>
+                  <Select 
+                    value={editingHotel.stars.toString()} 
+                    onValueChange={(val) => setEditingHotel({ ...editingHotel, stars: parseInt(val) })}
+                  >
+                    <SelectTrigger data-testid="select-edit-hotel-stars">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="5">5 نجوم</SelectItem>
+                      <SelectItem value="4">4 نجوم</SelectItem>
+                      <SelectItem value="3">3 نجوم</SelectItem>
+                      <SelectItem value="2">2 نجوم</SelectItem>
+                      <SelectItem value="1">1 نجمة</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>المسافة إلى الحرم</Label>
+                  <Input 
+                    value={editingHotel.distanceToHaram}
+                    onChange={(e) => setEditingHotel({ ...editingHotel, distanceToHaram: e.target.value })}
+                    data-testid="input-edit-hotel-distance"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>رابط الموقع على الخريطة (اختياري)</Label>
+                <Input 
+                  type="url"
+                  value={editingHotel.locationUrl || ""}
+                  onChange={(e) => setEditingHotel({ ...editingHotel, locationUrl: e.target.value || null })}
+                  data-testid="input-edit-hotel-location"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>المميزات</Label>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="أضف ميزة جديدة" 
+                    value={editHotelNewFeature}
+                    onChange={(e) => setEditHotelNewFeature(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleAddEditHotelFeature()}
+                    data-testid="input-edit-hotel-feature"
+                  />
+                  <Button type="button" onClick={handleAddEditHotelFeature} data-testid="button-add-edit-hotel-feature">
+                    <PlusCircle className="w-4 h-4" />
+                  </Button>
+                </div>
+                {editingHotel.features.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {editingHotel.features.map((feature, index) => (
+                      <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
+                        {feature}
+                        <button 
+                          onClick={() => handleRemoveEditHotelFeature(index)}
+                          className="hover:text-destructive"
+                          data-testid={`button-remove-edit-hotel-feature-${index}`}
+                        >
+                          ×
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>صور الفندق</Label>
+                <div className="flex items-center gap-4">
+                  <Input 
+                    type="file" 
+                    accept="image/*"
+                    onChange={(e) => handleHotelImageUpload(e, true)}
+                    disabled={uploadingEditHotelImage}
+                    data-testid="input-edit-hotel-image"
+                  />
+                  {uploadingEditHotelImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                </div>
+                {editingHotel.images && editingHotel.images.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {editingHotel.images.map((img, index) => (
+                      <div key={index} className="relative group">
+                        <img src={img} alt={`صورة ${index + 1}`} className="w-16 h-16 object-cover rounded" />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveHotelImage(index, true)}
+                          className="absolute -top-2 -right-2 bg-destructive text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                          data-testid={`button-remove-edit-hotel-image-${index}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setEditingHotel(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              onClick={handleUpdateHotel}
+              disabled={updateHotelMutation.isPending}
+              data-testid="button-save-hotel"
+            >
+              {updateHotelMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : "حفظ التغييرات"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Delete City Confirmation Dialog */}
       <Dialog open={!!deletingCityId} onOpenChange={(open) => !open && setDeletingCityId(null)}>
         <DialogContent dir="rtl">
@@ -2241,10 +2662,10 @@ export default function AdminDashboard() {
             <Button 
               variant="destructive" 
               onClick={handleDelete}
-              disabled={deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending}
+              disabled={deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending || deleteHotelMutation.isPending}
               data-testid="button-confirm-delete"
             >
-              {(deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending) ? (
+              {(deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending || deleteHotelMutation.isPending) ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : "تأكيد الحذف"}
             </Button>
