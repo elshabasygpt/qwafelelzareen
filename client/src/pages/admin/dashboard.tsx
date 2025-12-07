@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -28,6 +29,7 @@ type Trip = {
   daysCount: number;
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
+  showPrice: boolean;
 };
 
 type TripFeature = {
@@ -35,6 +37,14 @@ type TripFeature = {
   tripId: number;
   name: string;
   icon: string | null;
+};
+
+type TripCityOption = {
+  id: number;
+  tripId: number;
+  cityName: string;
+  gatheringLocationUrl: string | null;
+  price: string;
 };
 
 export default function AdminDashboard() {
@@ -70,6 +80,12 @@ export default function AdminDashboard() {
   const [featureName, setFeatureName] = useState("");
   const [featureIcon, setFeatureIcon] = useState("");
   const [uploadingFeatureIcon, setUploadingFeatureIcon] = useState(false);
+  const [managingCitiesTrip, setManagingCitiesTrip] = useState<Trip | null>(null);
+  const [newCityName, setNewCityName] = useState("");
+  const [newCityGatheringUrl, setNewCityGatheringUrl] = useState("");
+  const [newCityPrice, setNewCityPrice] = useState("");
+  const [newTripCities, setNewTripCities] = useState<{ cityName: string; gatheringLocationUrl: string; price: string }[]>([]);
+  const [showPriceForm, setShowPriceForm] = useState(true);
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
@@ -90,6 +106,12 @@ export default function AdminDashboard() {
     queryKey: ['trip-features', managingFeaturesTrip?.id],
     queryFn: () => managingFeaturesTrip ? api.tripFeatures.getByTripId(managingFeaturesTrip.id) : Promise.resolve([]),
     enabled: !!managingFeaturesTrip,
+  });
+
+  const { data: tripCityOptions, isLoading: cityOptionsLoading } = useQuery({
+    queryKey: ['trip-city-options', managingCitiesTrip?.id],
+    queryFn: () => managingCitiesTrip ? api.tripCityOptions.getByTripId(managingCitiesTrip.id) : Promise.resolve([]),
+    enabled: !!managingCitiesTrip,
   });
 
   const updateStatusMutation = useMutation({
@@ -119,6 +141,15 @@ export default function AdminDashboard() {
           await api.tripFeatures.create(trip.id, { name: feature.name, icon: feature.icon || undefined });
         }
       }
+      if (newTripCities.length > 0) {
+        for (const city of newTripCities) {
+          await api.tripCityOptions.create(trip.id, { 
+            cityName: city.cityName, 
+            gatheringLocationUrl: city.gatheringLocationUrl || undefined, 
+            price: city.price 
+          });
+        }
+      }
       return trip;
     },
     onSuccess: () => {
@@ -126,6 +157,8 @@ export default function AdminDashboard() {
       toast({ title: "تمت إضافة الرحلة بنجاح" });
       setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", secondaryImage: "", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "" });
       setNewTripFeatures([]);
+      setNewTripCities([]);
+      setShowPriceForm(true);
     },
     onError: (error: Error) => {
       toast({ title: "خطأ في إضافة الرحلة", description: error.message, variant: "destructive" });
@@ -189,6 +222,40 @@ export default function AdminDashboard() {
         icon: featureIcon || undefined,
       },
     });
+  };
+
+  const handleAddCityOption = () => {
+    if (!managingCitiesTrip || !newCityName.trim() || !newCityPrice.trim()) {
+      toast({ title: "يرجى إدخال اسم المدينة والسعر", variant: "destructive" });
+      return;
+    }
+    createCityOptionMutation.mutate({
+      tripId: managingCitiesTrip.id,
+      data: {
+        cityName: newCityName.trim(),
+        gatheringLocationUrl: newCityGatheringUrl || undefined,
+        price: newCityPrice,
+      },
+    });
+  };
+
+  const handleAddNewTripCity = () => {
+    if (!newCityName.trim() || !newCityPrice.trim()) {
+      toast({ title: "يرجى إدخال اسم المدينة والسعر", variant: "destructive" });
+      return;
+    }
+    setNewTripCities([...newTripCities, { 
+      cityName: newCityName.trim(), 
+      gatheringLocationUrl: newCityGatheringUrl, 
+      price: newCityPrice 
+    }]);
+    setNewCityName("");
+    setNewCityGatheringUrl("");
+    setNewCityPrice("");
+  };
+
+  const handleRemoveNewTripCity = (index: number) => {
+    setNewTripCities(newTripCities.filter((_, i) => i !== index));
   };
 
   const updateTripMutation = useMutation({
@@ -264,6 +331,32 @@ export default function AdminDashboard() {
     },
   });
 
+  const createCityOptionMutation = useMutation({
+    mutationFn: ({ tripId, data }: { tripId: number; data: { cityName: string; gatheringLocationUrl?: string; price: string } }) =>
+      api.tripCityOptions.create(tripId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trip-city-options'] });
+      toast({ title: "تمت إضافة المدينة بنجاح" });
+      setNewCityName("");
+      setNewCityGatheringUrl("");
+      setNewCityPrice("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة المدينة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteCityOptionMutation = useMutation({
+    mutationFn: api.tripCityOptions.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['trip-city-options'] });
+      toast({ title: "تم حذف المدينة بنجاح" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف المدينة", description: error.message, variant: "destructive" });
+    },
+  });
+
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => {
@@ -311,6 +404,7 @@ export default function AdminDashboard() {
       daysCount: parseInt(tripForm.daysCount),
       gatheringLocationUrl: tripForm.gatheringLocationUrl || undefined,
       hotelLocationUrl: tripForm.hotelLocationUrl || undefined,
+      showPrice: showPriceForm,
     });
   };
 
@@ -331,6 +425,7 @@ export default function AdminDashboard() {
         daysCount: editingTrip.daysCount,
         gatheringLocationUrl: editingTrip.gatheringLocationUrl,
         hotelLocationUrl: editingTrip.hotelLocationUrl,
+        showPrice: editingTrip.showPrice,
       },
     });
   };
@@ -605,6 +700,80 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                 </div>
+
+                <div className="flex items-center justify-between border-t pt-4">
+                  <div className="space-y-0.5">
+                    <Label className="text-base font-medium">إظهار السعر للزوار</Label>
+                    <p className="text-sm text-muted-foreground">عند التفعيل سيظهر السعر في بطاقة الرحلة</p>
+                  </div>
+                  <Switch
+                    checked={showPriceForm}
+                    onCheckedChange={setShowPriceForm}
+                    data-testid="switch-show-price"
+                  />
+                </div>
+
+                <div className="space-y-4 border-t pt-4">
+                  <Label className="text-lg font-bold">مدن المغادرة المتاحة</Label>
+                  <p className="text-sm text-muted-foreground">يمكنك إضافة مدن مغادرة متعددة بأسعار ومواقع تجمع مختلفة</p>
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    {newTripCities.map((city, index) => (
+                      <div key={index} className="flex items-center gap-2 bg-muted px-3 py-2 rounded-lg">
+                        <MapPin className="w-4 h-4 text-primary" />
+                        <span className="font-medium">{city.cityName}</span>
+                        <span className="text-sm text-muted-foreground">- {city.price} ر.س</span>
+                        <button 
+                          type="button" 
+                          onClick={() => handleRemoveNewTripCity(index)}
+                          className="text-destructive hover:text-destructive/80 mr-2"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-2 items-end">
+                    <div className="space-y-2">
+                      <Label>اسم المدينة</Label>
+                      <Input 
+                        placeholder="مثال: أبها" 
+                        value={newCityName}
+                        onChange={(e) => setNewCityName(e.target.value)}
+                        data-testid="input-new-city-name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>رابط موقع التجمع</Label>
+                      <Input 
+                        type="url"
+                        placeholder="https://maps.google.com/..." 
+                        value={newCityGatheringUrl}
+                        onChange={(e) => setNewCityGatheringUrl(e.target.value)}
+                        data-testid="input-new-city-gathering-url"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>السعر (ر.س)</Label>
+                      <Input 
+                        type="number"
+                        placeholder="0.00" 
+                        value={newCityPrice}
+                        onChange={(e) => setNewCityPrice(e.target.value)}
+                        data-testid="input-new-city-price"
+                      />
+                    </div>
+                    <Button 
+                      type="button"
+                      variant="outline" 
+                      onClick={handleAddNewTripCity}
+                      className="gap-1"
+                      data-testid="button-add-new-city"
+                    >
+                      <PlusCircle className="w-4 h-4" />
+                      إضافة مدينة
+                    </Button>
+                  </div>
+                </div>
                 
                 <div className="space-y-4 border-t pt-4">
                   <Label className="text-lg font-bold">مميزات الرحلة</Label>
@@ -870,6 +1039,17 @@ export default function AdminDashboard() {
                                       )}
                                     </div>
                                   </div>
+                                  <div className="flex items-center justify-between border-t pt-4">
+                                    <div className="space-y-0.5">
+                                      <Label className="text-base font-medium">إظهار السعر للزوار</Label>
+                                      <p className="text-sm text-muted-foreground">عند التفعيل سيظهر السعر في بطاقة الرحلة</p>
+                                    </div>
+                                    <Switch
+                                      checked={editingTrip.showPrice}
+                                      onCheckedChange={(checked) => setEditingTrip({ ...editingTrip, showPrice: checked })}
+                                      data-testid="switch-edit-show-price"
+                                    />
+                                  </div>
                                 </div>
                               )}
                               <DialogFooter className="gap-2">
@@ -907,6 +1087,16 @@ export default function AdminDashboard() {
                           >
                             <Star className="w-4 h-4" />
                             المميزات
+                          </Button>
+                          <Button 
+                            variant="secondary" 
+                            size="sm" 
+                            className="gap-1"
+                            onClick={() => setManagingCitiesTrip(trip)}
+                            data-testid={`button-cities-trip-${trip.id}`}
+                          >
+                            <MapPin className="w-4 h-4" />
+                            المدن
                           </Button>
                         </div>
                       </div>
@@ -1193,6 +1383,137 @@ export default function AdminDashboard() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setManagingFeaturesTrip(null)}>
+              إغلاق
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* City Options Management Dialog */}
+      <Dialog open={!!managingCitiesTrip} onOpenChange={(open) => {
+        if (!open) {
+          setManagingCitiesTrip(null);
+          setNewCityName("");
+          setNewCityGatheringUrl("");
+          setNewCityPrice("");
+        }
+      }}>
+        <DialogContent dir="rtl" className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MapPin className="w-5 h-5" />
+              إدارة مدن المغادرة
+            </DialogTitle>
+          </DialogHeader>
+          {managingCitiesTrip && (
+            <div className="space-y-4 py-4">
+              <p className="text-sm text-muted-foreground">
+                رحلة: <strong>{managingCitiesTrip.title}</strong>
+              </p>
+              
+              <div className="space-y-3 border rounded-lg p-4">
+                <Label className="text-base font-semibold">إضافة مدينة جديدة</Label>
+                <div className="space-y-2">
+                  <Label>اسم المدينة</Label>
+                  <Input 
+                    placeholder="مثال: أبها، خميس مشيط، جازان"
+                    value={newCityName}
+                    onChange={(e) => setNewCityName(e.target.value)}
+                    data-testid="input-city-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>رابط موقع التجمع (اختياري)</Label>
+                  <Input 
+                    type="url"
+                    placeholder="https://maps.google.com/..."
+                    value={newCityGatheringUrl}
+                    onChange={(e) => setNewCityGatheringUrl(e.target.value)}
+                    data-testid="input-city-gathering-url"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>السعر (ر.س)</Label>
+                  <Input 
+                    type="number"
+                    placeholder="0.00"
+                    value={newCityPrice}
+                    onChange={(e) => setNewCityPrice(e.target.value)}
+                    data-testid="input-city-price"
+                  />
+                </div>
+                <Button 
+                  onClick={handleAddCityOption}
+                  disabled={createCityOptionMutation.isPending || !newCityName.trim() || !newCityPrice.trim()}
+                  className="w-full gap-2"
+                  data-testid="button-add-city-option"
+                >
+                  {createCityOptionMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة المدينة
+                </Button>
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-base font-semibold">المدن المتاحة</Label>
+                {cityOptionsLoading ? (
+                  <div className="flex justify-center items-center py-6">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  </div>
+                ) : !tripCityOptions || tripCityOptions.length === 0 ? (
+                  <div className="text-center py-6 text-muted-foreground border rounded-lg">
+                    <p>لا توجد مدن إضافية لهذه الرحلة</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {tripCityOptions.map((city: TripCityOption) => (
+                      <div 
+                        key={city.id} 
+                        className="flex items-center justify-between border rounded-lg p-3"
+                        data-testid={`city-item-${city.id}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 bg-primary/10 rounded flex items-center justify-center">
+                            <MapPin className="w-4 h-4 text-primary" />
+                          </div>
+                          <div>
+                            <span className="font-medium">{city.cityName}</span>
+                            <p className="text-sm text-muted-foreground">{city.price} ر.س</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {city.gatheringLocationUrl && (
+                            <a 
+                              href={city.gatheringLocationUrl} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="text-primary hover:text-primary/80"
+                            >
+                              <Link className="w-4 h-4" />
+                            </a>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => deleteCityOptionMutation.mutate(city.id)}
+                            disabled={deleteCityOptionMutation.isPending}
+                            data-testid={`button-delete-city-${city.id}`}
+                          >
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManagingCitiesTrip(null)}>
               إغلاق
             </Button>
           </DialogFooter>
