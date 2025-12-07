@@ -94,8 +94,8 @@ export default function Booking() {
 
   const selectedCity = form.watch("departureCity");
   const selectedRoomType = form.watch("roomType");
-  const adultsCount = form.watch("adultsCount") || 1;
-  const childrenCountValue = form.watch("childrenCount") || 0;
+  const adultsCount = Number(form.watch("adultsCount")) || 1;
+  const childrenCountValue = Number(form.watch("childrenCount")) || 0;
   
   useEffect(() => {
     if (selectedCity && cityOptions.length > 0) {
