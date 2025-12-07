@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -910,6 +910,64 @@ export async function registerRoutes(
       res.json({ message: "تم حذف العنصر بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف العنصر", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Contact Read Status Routes
+  // ============================================
+
+  // PATCH /api/admin/contacts/:id/read - Toggle contact read status (admin only)
+  app.patch("/api/admin/contacts/:id/read", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الرسالة غير صالح" });
+      }
+
+      const { isRead } = req.body;
+      if (typeof isRead !== 'boolean') {
+        return res.status(400).json({ message: "يجب تحديد حالة القراءة" });
+      }
+
+      const contact = await storage.updateContactReadStatus(id, isRead);
+      if (!contact) {
+        return res.status(404).json({ message: "الرسالة غير موجودة" });
+      }
+      res.json(contact);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث حالة الرسالة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Company Info Routes
+  // ============================================
+
+  // GET /api/company-info - Get company info (public)
+  app.get("/api/company-info", async (_req, res) => {
+    try {
+      const info = await storage.getCompanyInfo();
+      res.json(info || null);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات الشركة", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/company-info - Update company info (admin only)
+  app.put("/api/admin/company-info", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertCompanyInfoSchema.parse(req.body);
+      const info = await storage.updateCompanyInfo(validatedData);
+      res.json(info);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الشركة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في تحديث بيانات الشركة", error: error.message });
     }
   });
 

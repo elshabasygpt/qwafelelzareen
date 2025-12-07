@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, type Gallery, type InsertGallery, type CompanyInfo, type InsertCompanyInfo, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels, gallery, companyInfo } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -31,6 +31,10 @@ export interface IStorage {
   getContacts(): Promise<Contact[]>;
   createContact(contact: InsertContact): Promise<Contact>;
   deleteContact(id: number): Promise<boolean>;
+  updateContactReadStatus(id: number, isRead: boolean): Promise<Contact | undefined>;
+  
+  getCompanyInfo(): Promise<CompanyInfo | undefined>;
+  updateCompanyInfo(data: InsertCompanyInfo): Promise<CompanyInfo>;
   
   getDepartureCities(): Promise<DepartureCity[]>;
   createDepartureCity(city: InsertDepartureCity): Promise<DepartureCity>;
@@ -200,6 +204,38 @@ export class DatabaseStorage implements IStorage {
     if (!existing) return false;
     await db.delete(contacts).where(eq(contacts.id, id));
     return true;
+  }
+
+  async updateContactReadStatus(id: number, isRead: boolean): Promise<Contact | undefined> {
+    const [contact] = await db
+      .update(contacts)
+      .set({ isRead })
+      .where(eq(contacts.id, id))
+      .returning();
+    return contact || undefined;
+  }
+
+  async getCompanyInfo(): Promise<CompanyInfo | undefined> {
+    const [info] = await db.select().from(companyInfo);
+    return info || undefined;
+  }
+
+  async updateCompanyInfo(data: InsertCompanyInfo): Promise<CompanyInfo> {
+    const existing = await this.getCompanyInfo();
+    if (existing) {
+      const [updated] = await db
+        .update(companyInfo)
+        .set(data)
+        .where(eq(companyInfo.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(companyInfo)
+        .values(data)
+        .returning();
+      return created;
+    }
   }
 
   async getDepartureCities(): Promise<DepartureCity[]> {

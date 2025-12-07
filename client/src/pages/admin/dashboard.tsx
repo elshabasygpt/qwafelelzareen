@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star, Image } from "lucide-react";
+import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star, Image, Download, Eye, EyeOff, Building2, Phone, Mail as MailIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -82,6 +82,31 @@ type Gallery = {
   tripName: string | null;
   date: string | null;
   createdAt: string;
+};
+
+type Contact = {
+  id: number;
+  fullName: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+};
+
+type CompanyInfo = {
+  id: number;
+  phone1: string;
+  phone2: string | null;
+  email1: string;
+  email2: string | null;
+  address: string;
+  city: string;
+  workHoursWeekdays: string;
+  workHoursFriday: string | null;
+  mapUrl: string | null;
+  whatsapp: string | null;
 };
 
 export default function AdminDashboard() {
@@ -181,6 +206,25 @@ export default function AdminDashboard() {
   const [uploadingEditGalleryThumbnail, setUploadingEditGalleryThumbnail] = useState(false);
   const [creatingBatchGallery, setCreatingBatchGallery] = useState(false);
 
+  // Contact filters state
+  const [filterSubject, setFilterSubject] = useState("");
+  const [filterDate, setFilterDate] = useState("");
+  const [filterReadStatus, setFilterReadStatus] = useState<"all" | "read" | "unread">("all");
+
+  // Company info state
+  const [companyInfoForm, setCompanyInfoForm] = useState({
+    phone1: "",
+    phone2: "",
+    email1: "",
+    email2: "",
+    address: "",
+    city: "",
+    workHoursWeekdays: "",
+    workHoursFriday: "",
+    mapUrl: "",
+    whatsapp: "",
+  });
+
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: api.bookings.getAll,
@@ -226,6 +270,34 @@ export default function AdminDashboard() {
   const { data: galleryItems, isLoading: galleryLoading } = useQuery({
     queryKey: ['gallery'],
     queryFn: api.gallery.getAll,
+  });
+
+  const { data: companyInfo, isLoading: companyInfoLoading } = useQuery({
+    queryKey: ['company-info'],
+    queryFn: api.companyInfo.get,
+  });
+
+  const updateReadStatusMutation = useMutation({
+    mutationFn: ({ id, isRead }: { id: number; isRead: boolean }) =>
+      api.contacts.updateReadStatus(id, isRead),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-contacts'] });
+      toast({ title: "تم تحديث حالة القراءة" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث الحالة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateCompanyInfoMutation = useMutation({
+    mutationFn: api.companyInfo.update,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['company-info'] });
+      toast({ title: "تم تحديث بيانات الشركة بنجاح" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث البيانات", description: error.message, variant: "destructive" });
+    },
   });
 
   const createDepartureCityMutation = useMutation({
@@ -642,6 +714,47 @@ export default function AdminDashboard() {
 
   const getTripName = (tripId: number) => {
     return trips?.find(t => t.id === tripId)?.title || "غير معروف";
+  };
+
+  const filteredContacts = contacts?.filter((contact: Contact) => {
+    let matchesSubject = true;
+    let matchesDate = true;
+    let matchesReadStatus = true;
+
+    if (filterSubject) {
+      matchesSubject = contact.subject.toLowerCase().includes(filterSubject.toLowerCase());
+    }
+    if (filterDate) {
+      const contactDate = new Date(contact.createdAt).toISOString().split('T')[0];
+      matchesDate = contactDate === filterDate;
+    }
+    if (filterReadStatus !== "all") {
+      matchesReadStatus = filterReadStatus === "read" ? contact.isRead : !contact.isRead;
+    }
+    return matchesSubject && matchesDate && matchesReadStatus;
+  }) || [];
+
+  const unreadCount = contacts?.filter((c: Contact) => !c.isRead).length || 0;
+
+  const handleExportContacts = () => {
+    if (!contacts || contacts.length === 0) {
+      toast({ title: "لا توجد رسائل للتصدير", variant: "destructive" });
+      return;
+    }
+    
+    const csvHeader = "الاسم,البريد الإلكتروني,الهاتف,الموضوع,الرسالة,التاريخ,الحالة\n";
+    const csvContent = filteredContacts.map((contact: Contact) => {
+      const date = new Date(contact.createdAt).toLocaleDateString('ar-SA');
+      const status = contact.isRead ? "مقروءة" : "غير مقروءة";
+      return `"${contact.fullName}","${contact.email}","${contact.phone}","${contact.subject}","${contact.message.replace(/"/g, '""')}","${date}","${status}"`;
+    }).join('\n');
+    
+    const blob = new Blob(['\uFEFF' + csvHeader + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `messages_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    toast({ title: "تم تصدير الرسائل بنجاح" });
   };
 
   const handleCreateTrip = () => {
@@ -1157,6 +1270,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="fleet" data-testid="tab-fleet">الأسطول</TabsTrigger>
             <TabsTrigger value="hotels" data-testid="tab-hotels">الفنادق</TabsTrigger>
             <TabsTrigger value="gallery" data-testid="tab-gallery">المعرض</TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings">الإعدادات</TabsTrigger>
           </TabsList>
 
           {/* Trips Management Tab */}
@@ -1888,13 +2002,77 @@ export default function AdminDashboard() {
           <TabsContent value="contacts">
             <Card className="border-none shadow-md">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Mail className="w-5 h-5" />
-                  رسائل التواصل
-                </CardTitle>
-                <CardDescription>عرض وإدارة رسائل العملاء</CardDescription>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Mail className="w-5 h-5" />
+                      رسائل التواصل
+                      {unreadCount > 0 && (
+                        <Badge variant="destructive" className="mr-2">{unreadCount} غير مقروءة</Badge>
+                      )}
+                    </CardTitle>
+                    <CardDescription>عرض وإدارة رسائل العملاء</CardDescription>
+                  </div>
+                  <Button onClick={handleExportContacts} variant="outline" className="gap-2" data-testid="button-export-contacts">
+                    <Download className="w-4 h-4" />
+                    تصدير CSV
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
+                {/* Filters */}
+                <div className="flex flex-wrap gap-4 mb-6 p-4 bg-muted/50 rounded-lg">
+                  <div className="space-y-2">
+                    <Label>بحث بالموضوع</Label>
+                    <Input 
+                      placeholder="ابحث في الموضوع..."
+                      value={filterSubject}
+                      onChange={(e) => setFilterSubject(e.target.value)}
+                      className="w-48"
+                      data-testid="input-filter-subject"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>التاريخ</Label>
+                    <Input 
+                      type="date"
+                      value={filterDate}
+                      onChange={(e) => setFilterDate(e.target.value)}
+                      className="w-48"
+                      data-testid="input-filter-date"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الحالة</Label>
+                    <Select value={filterReadStatus} onValueChange={(value: "all" | "read" | "unread") => setFilterReadStatus(value)}>
+                      <SelectTrigger className="w-40" data-testid="select-filter-read-status">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">الكل</SelectItem>
+                        <SelectItem value="unread">غير مقروءة</SelectItem>
+                        <SelectItem value="read">مقروءة</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {(filterSubject || filterDate || filterReadStatus !== "all") && (
+                    <div className="flex items-end">
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => {
+                          setFilterSubject("");
+                          setFilterDate("");
+                          setFilterReadStatus("all");
+                        }}
+                        data-testid="button-clear-filters"
+                      >
+                        مسح الفلاتر
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
                 {contactsLoading ? (
                   <div className="flex justify-center items-center py-20">
                     <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -1904,23 +2082,60 @@ export default function AdminDashboard() {
                   <div className="text-center py-20 text-muted-foreground">
                     <p className="text-lg">لا توجد رسائل حالياً</p>
                   </div>
+                ) : filteredContacts.length === 0 ? (
+                  <div className="text-center py-20 text-muted-foreground">
+                    <p className="text-lg">لا توجد نتائج تطابق معايير البحث</p>
+                  </div>
                 ) : (
                   <div className="space-y-4">
-                    {contacts.map((contact) => (
-                      <div key={contact.id} className="border rounded-lg p-4 space-y-3" data-testid={`card-contact-${contact.id}`}>
+                    {filteredContacts.map((contact: Contact) => (
+                      <div 
+                        key={contact.id} 
+                        className={`border rounded-lg p-4 space-y-3 ${!contact.isRead ? 'bg-primary/5 border-primary/30' : ''}`}
+                        data-testid={`card-contact-${contact.id}`}
+                      >
                         <div className="flex justify-between items-start">
-                          <div>
-                            <h3 className="font-bold text-lg">{contact.fullName}</h3>
-                            <p className="text-sm text-muted-foreground">{contact.email} | {contact.phone}</p>
+                          <div className="flex items-center gap-3">
+                            {!contact.isRead && (
+                              <div className="w-2 h-2 rounded-full bg-primary" />
+                            )}
+                            <div>
+                              <h3 className="font-bold text-lg">{contact.fullName}</h3>
+                              <p className="text-sm text-muted-foreground">{contact.email} | {contact.phone}</p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {new Date(contact.createdAt).toLocaleDateString('ar-SA', { 
+                                  year: 'numeric', 
+                                  month: 'long', 
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </p>
+                            </div>
                           </div>
-                          <Button 
-                            variant="destructive" 
-                            size="sm"
-                            onClick={() => setDeleteConfirmId({ type: 'contact', id: contact.id })}
-                            data-testid={`button-delete-contact-${contact.id}`}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => updateReadStatusMutation.mutate({ id: contact.id, isRead: !contact.isRead })}
+                              disabled={updateReadStatusMutation.isPending}
+                              data-testid={`button-toggle-read-${contact.id}`}
+                            >
+                              {contact.isRead ? (
+                                <><EyeOff className="w-4 h-4 ml-1" /> غير مقروءة</>
+                              ) : (
+                                <><Eye className="w-4 h-4 ml-1" /> مقروءة</>
+                              )}
+                            </Button>
+                            <Button 
+                              variant="destructive" 
+                              size="sm"
+                              onClick={() => setDeleteConfirmId({ type: 'contact', id: contact.id })}
+                              data-testid={`button-delete-contact-${contact.id}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
                         </div>
                         <div>
                           <Badge variant="outline" className="mb-2">{contact.subject}</Badge>
@@ -2849,6 +3064,152 @@ export default function AdminDashboard() {
                       </TableBody>
                     </Table>
                   </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Settings Tab */}
+          <TabsContent value="settings">
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Building2 className="w-5 h-5" />
+                  إعدادات بيانات الشركة
+                </CardTitle>
+                <CardDescription>تعديل بيانات التواصل والموقع التي تظهر في صفحة "تواصل معنا"</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {companyInfoLoading ? (
+                  <div className="flex justify-center items-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    <span className="mr-3 text-lg">جاري تحميل البيانات...</span>
+                  </div>
+                ) : (
+                  <form onSubmit={(e) => {
+                    e.preventDefault();
+                    updateCompanyInfoMutation.mutate({
+                      phone1: companyInfoForm.phone1 || companyInfo?.phone1 || "",
+                      phone2: companyInfoForm.phone2 || companyInfo?.phone2 || null,
+                      email1: companyInfoForm.email1 || companyInfo?.email1 || "",
+                      email2: companyInfoForm.email2 || companyInfo?.email2 || null,
+                      address: companyInfoForm.address || companyInfo?.address || "",
+                      city: companyInfoForm.city || companyInfo?.city || "",
+                      workHoursWeekdays: companyInfoForm.workHoursWeekdays || companyInfo?.workHoursWeekdays || "",
+                      workHoursFriday: companyInfoForm.workHoursFriday || companyInfo?.workHoursFriday || null,
+                      mapUrl: companyInfoForm.mapUrl || companyInfo?.mapUrl || null,
+                      whatsapp: companyInfoForm.whatsapp || companyInfo?.whatsapp || null,
+                    });
+                  }} className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الهاتف الأول *</Label>
+                        <Input 
+                          placeholder="مثال: 0507778888"
+                          defaultValue={companyInfo?.phone1 || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, phone1: e.target.value }))}
+                          data-testid="input-company-phone1"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الهاتف الثاني</Label>
+                        <Input 
+                          placeholder="اختياري"
+                          defaultValue={companyInfo?.phone2 || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, phone2: e.target.value }))}
+                          data-testid="input-company-phone2"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><MailIcon className="w-4 h-4" /> البريد الإلكتروني الأول *</Label>
+                        <Input 
+                          type="email"
+                          placeholder="مثال: info@company.com"
+                          defaultValue={companyInfo?.email1 || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, email1: e.target.value }))}
+                          data-testid="input-company-email1"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><MailIcon className="w-4 h-4" /> البريد الإلكتروني الثاني</Label>
+                        <Input 
+                          type="email"
+                          placeholder="اختياري"
+                          defaultValue={companyInfo?.email2 || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, email2: e.target.value }))}
+                          data-testid="input-company-email2"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><MapPin className="w-4 h-4" /> العنوان *</Label>
+                        <Input 
+                          placeholder="عنوان المكتب"
+                          defaultValue={companyInfo?.address || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, address: e.target.value }))}
+                          data-testid="input-company-address"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><MapPin className="w-4 h-4" /> المدينة *</Label>
+                        <Input 
+                          placeholder="اسم المدينة"
+                          defaultValue={companyInfo?.city || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, city: e.target.value }))}
+                          data-testid="input-company-city"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><Clock className="w-4 h-4" /> ساعات العمل (السبت - الخميس) *</Label>
+                        <Input 
+                          placeholder="مثال: 9:00 ص - 10:00 م"
+                          defaultValue={companyInfo?.workHoursWeekdays || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, workHoursWeekdays: e.target.value }))}
+                          data-testid="input-company-hours-weekdays"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><Clock className="w-4 h-4" /> ساعات العمل (الجمعة)</Label>
+                        <Input 
+                          placeholder="مثال: 4:00 م - 10:00 م"
+                          defaultValue={companyInfo?.workHoursFriday || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, workHoursFriday: e.target.value }))}
+                          data-testid="input-company-hours-friday"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><Link className="w-4 h-4" /> رابط خرائط جوجل</Label>
+                        <Input 
+                          type="url"
+                          placeholder="رابط الموقع على خرائط جوجل"
+                          defaultValue={companyInfo?.mapUrl || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, mapUrl: e.target.value }))}
+                          data-testid="input-company-map"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الواتساب</Label>
+                        <Input 
+                          placeholder="مثال: 966507778888"
+                          defaultValue={companyInfo?.whatsapp || ""}
+                          onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, whatsapp: e.target.value }))}
+                          data-testid="input-company-whatsapp"
+                        />
+                      </div>
+                    </div>
+                    <Button 
+                      type="submit"
+                      disabled={updateCompanyInfoMutation.isPending}
+                      className="gap-2"
+                      data-testid="button-save-company-info"
+                    >
+                      {updateCompanyInfoMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Settings className="w-4 h-4" />
+                      )}
+                      حفظ التغييرات
+                    </Button>
+                  </form>
                 )}
               </CardContent>
             </Card>

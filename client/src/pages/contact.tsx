@@ -12,7 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, Loader2 } from "lucide-react";
 import officeImage from "@assets/stock_images/customer_service_sau_a9209f12.jpg";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 const contactSchema = z.object({
   fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
@@ -37,6 +37,11 @@ export default function Contact() {
       subject: "",
       message: ""
     }
+  });
+
+  const { data: companyInfo } = useQuery({
+    queryKey: ['company-info'],
+    queryFn: api.companyInfo.get,
   });
 
   const contactMutation = useMutation({
@@ -87,8 +92,8 @@ export default function Contact() {
                     <Phone className="w-6 h-6" />
                   </div>
                   <h3 className="font-bold text-lg mb-2">اتصل بنا</h3>
-                  <p className="text-muted-foreground dir-ltr">0500000000</p>
-                  <p className="text-muted-foreground dir-ltr">0172222222</p>
+                  <p className="text-muted-foreground dir-ltr">{companyInfo?.phone1 || "0500000000"}</p>
+                  <p className="text-muted-foreground dir-ltr">{companyInfo?.phone2 || "0172222222"}</p>
                 </CardContent>
               </Card>
 
@@ -98,8 +103,8 @@ export default function Contact() {
                     <Mail className="w-6 h-6" />
                   </div>
                   <h3 className="font-bold text-lg mb-2">البريد الإلكتروني</h3>
-                  <p className="text-muted-foreground">info@qawafil.com</p>
-                  <p className="text-muted-foreground">support@qawafil.com</p>
+                  <p className="text-muted-foreground">{companyInfo?.email1 || "info@qawafil.com"}</p>
+                  <p className="text-muted-foreground">{companyInfo?.email2 || "support@qawafil.com"}</p>
                 </CardContent>
               </Card>
 
@@ -109,8 +114,8 @@ export default function Contact() {
                     <MapPin className="w-6 h-6" />
                   </div>
                   <h3 className="font-bold text-lg mb-2">العنوان الرئيسي</h3>
-                  <p className="text-muted-foreground">المملكة العربية السعودية</p>
-                  <p className="text-muted-foreground">أبها - طريق الملك فهد</p>
+                  <p className="text-muted-foreground">{companyInfo?.city || "المملكة العربية السعودية"}</p>
+                  <p className="text-muted-foreground">{companyInfo?.address || "أبها - طريق الملك فهد"}</p>
                 </CardContent>
               </Card>
 
@@ -120,8 +125,8 @@ export default function Contact() {
                     <Clock className="w-6 h-6" />
                   </div>
                   <h3 className="font-bold text-lg mb-2">ساعات العمل</h3>
-                  <p className="text-muted-foreground">السبت - الخميس: 9ص - 10م</p>
-                  <p className="text-muted-foreground">الجمعة: 4م - 10م</p>
+                  <p className="text-muted-foreground">{companyInfo?.workHoursWeekdays || "السبت - الخميس: 9ص - 10م"}</p>
+                  <p className="text-muted-foreground">{companyInfo?.workHoursFriday || "الجمعة: 4م - 10م"}</p>
                 </CardContent>
               </Card>
             </div>
@@ -129,7 +134,7 @@ export default function Contact() {
             {/* Map */}
             <Card className="border-none shadow-md overflow-hidden h-[300px]">
               <iframe 
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3809.9179929253457!2d42.5034633!3d18.2206775!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x15e354f0a0e5b3b5%3A0x6d8b6c0e5a6b0c1!2sAbha%2C%20Saudi%20Arabia!5e0!3m2!1sen!2ssa!4v1620000000000!5m2!1sen!2ssa" 
+                src={companyInfo?.mapUrl || "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3809.9179929253457!2d42.5034633!3d18.2206775!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x15e354f0a0e5b3b5%3A0x6d8b6c0e5a6b0c1!2sAbha%2C%20Saudi%20Arabia!5e0!3m2!1sen!2ssa!4v1620000000000!5m2!1sen!2ssa"} 
                 width="100%" 
                 height="100%" 
                 style={{ border: 0 }} 

@@ -56,6 +56,22 @@ type Contact = {
   phone: string;
   subject: string;
   message: string;
+  isRead: boolean;
+  createdAt: string;
+};
+
+type CompanyInfo = {
+  id: number;
+  phone1: string;
+  phone2: string | null;
+  email1: string;
+  email2: string | null;
+  address: string;
+  city: string;
+  workHoursWeekdays: string;
+  workHoursFriday: string | null;
+  mapUrl: string | null;
+  whatsapp: string | null;
 };
 
 type DepartureCity = {
@@ -337,6 +353,32 @@ export const api = {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete contact');
       }
+      return res.json();
+    },
+    updateReadStatus: async (id: number, isRead: boolean): Promise<Contact> => {
+      const res = await fetch(`/api/admin/contacts/${id}/read`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isRead }),
+      });
+      if (!res.ok) throw new Error('Failed to update contact read status');
+      return res.json();
+    },
+  },
+
+  companyInfo: {
+    get: async (): Promise<CompanyInfo | null> => {
+      const res = await fetch('/api/company-info');
+      if (!res.ok) throw new Error('Failed to fetch company info');
+      return res.json();
+    },
+    update: async (data: Omit<CompanyInfo, 'id'>): Promise<CompanyInfo> => {
+      const res = await fetch('/api/admin/company-info', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update company info');
       return res.json();
     },
   },
