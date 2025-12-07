@@ -49,7 +49,7 @@ export default function Booking() {
   const [confirmedPrice, setConfirmedPrice] = useState<number>(0);
   const [selectedCityOption, setSelectedCityOption] = useState<TripCityOption | null>(null);
   const [childrenAges, setChildrenAges] = useState<number[]>([]);
-  const [additionalPassengers, setAdditionalPassengers] = useState<{ name: string; nationalId: string }[]>([]);
+  const [additionalPassengers, setAdditionalPassengers] = useState<{ name: string; nationalId: string; nationality: string; phone: string }[]>([]);
 
   const { data: trip, isLoading: tripLoading } = useQuery({
     queryKey: ['trip', tripId],
@@ -125,7 +125,7 @@ export default function Booking() {
     const newPassengers = [...additionalPassengers];
     if (additionalCount > additionalPassengers.length) {
       for (let i = additionalPassengers.length; i < additionalCount; i++) {
-        newPassengers.push({ name: "", nationalId: "" });
+        newPassengers.push({ name: "", nationalId: "", nationality: "", phone: "" });
       }
     } else if (additionalCount < additionalPassengers.length) {
       newPassengers.length = Math.max(0, additionalCount);
@@ -141,7 +141,7 @@ export default function Booking() {
     setChildrenAges(newAges);
   };
 
-  const handleAdditionalPassengerChange = (index: number, field: 'name' | 'nationalId', value: string) => {
+  const handleAdditionalPassengerChange = (index: number, field: 'name' | 'nationalId' | 'nationality' | 'phone', value: string) => {
     const newPassengers = [...additionalPassengers];
     newPassengers[index] = { ...newPassengers[index], [field]: value };
     setAdditionalPassengers(newPassengers);
@@ -619,6 +619,24 @@ export default function Booking() {
                                       value={passenger.nationalId}
                                       onChange={(e) => handleAdditionalPassengerChange(index, 'nationalId', e.target.value)}
                                       data-testid={`input-passenger-id-${index}`}
+                                    />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-xs text-muted-foreground">الجنسية</Label>
+                                    <Input
+                                      placeholder="مثال: سعودي"
+                                      value={passenger.nationality}
+                                      onChange={(e) => handleAdditionalPassengerChange(index, 'nationality', e.target.value)}
+                                      data-testid={`input-passenger-nationality-${index}`}
+                                    />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-xs text-muted-foreground">رقم الجوال</Label>
+                                    <Input
+                                      placeholder="05xxxxxxxx"
+                                      value={passenger.phone}
+                                      onChange={(e) => handleAdditionalPassengerChange(index, 'phone', e.target.value)}
+                                      data-testid={`input-passenger-phone-${index}`}
                                     />
                                   </div>
                                 </div>
