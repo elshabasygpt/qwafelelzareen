@@ -223,6 +223,7 @@ export default function AdminDashboard() {
     workHoursFriday: "",
     mapUrl: "",
     whatsapp: "",
+    aboutUs: "",
   });
 
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
@@ -290,6 +291,7 @@ export default function AdminDashboard() {
         workHoursFriday: companyInfo.workHoursFriday || "",
         mapUrl: companyInfo.mapUrl || "",
         whatsapp: companyInfo.whatsapp || "",
+        aboutUs: companyInfo.aboutUs || "",
       });
     }
   }, [companyInfo]);
@@ -3116,6 +3118,7 @@ export default function AdminDashboard() {
                       workHoursFriday: companyInfoForm.workHoursFriday || null,
                       mapUrl: companyInfoForm.mapUrl || null,
                       whatsapp: companyInfoForm.whatsapp || null,
+                      aboutUs: companyInfoForm.aboutUs || null,
                     });
                   }} className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -3212,6 +3215,16 @@ export default function AdminDashboard() {
                           data-testid="input-company-whatsapp"
                         />
                       </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2"><Building2 className="w-4 h-4" /> من نحن</Label>
+                      <textarea 
+                        className="w-full min-h-[200px] p-3 border rounded-md resize-y bg-background text-foreground"
+                        placeholder="اكتب نبذة عن الشركة وخدماتها..."
+                        value={companyInfoForm.aboutUs}
+                        onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, aboutUs: e.target.value }))}
+                        data-testid="input-company-about"
+                      />
                     </div>
                     <Button 
                       type="submit"

@@ -85,6 +85,7 @@ export const companyInfo = pgTable("company_info", {
   workHoursFriday: text("work_hours_friday"),
   mapUrl: text("map_url"),
   whatsapp: text("whatsapp"),
+  aboutUs: text("about_us"),
 });
 
 export const departureCities = pgTable("departure_cities", {
