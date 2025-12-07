@@ -291,7 +291,7 @@ export default function AdminDashboard() {
         workHoursFriday: companyInfo.workHoursFriday || "",
         mapUrl: companyInfo.mapUrl || "",
         whatsapp: companyInfo.whatsapp || "",
-        aboutUs: companyInfo.aboutUs || "",
+        aboutUs: (companyInfo as any).aboutUs || "",
       });
     }
   }, [companyInfo]);
@@ -3119,7 +3119,7 @@ export default function AdminDashboard() {
                       mapUrl: companyInfoForm.mapUrl || null,
                       whatsapp: companyInfoForm.whatsapp || null,
                       aboutUs: companyInfoForm.aboutUs || null,
-                    });
+                    } as any);
                   }} className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">

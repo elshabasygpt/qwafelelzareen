@@ -1,9 +1,21 @@
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import aboutImage from "@assets/stock_images/happy_muslim_family__997ff8d7.jpg";
 
 export function AboutSection() {
+  const { data: companyInfo } = useQuery({
+    queryKey: ['company-info'],
+    queryFn: api.companyInfo.get,
+  });
+
+  const aboutText = (companyInfo as any)?.aboutUs || `تأسست مؤسسة قوافل الزائرين برؤية واضحة تهدف إلى تيسير رحلة ضيوف الرحمن، وتقديم خدمات نقل وإقامة تليق بمقام الزائر الكريم. نحن نجمع بين الأصالة في الضيافة العربية والحداثة في وسائل النقل والخدمات اللوجستية.
+
+فريقنا مكون من كوادر وطنية مدربة، نضع نصب أعيننا خدمة المعتمر والزائر كشرف عظيم ومسؤولية كبرى، نسعى من خلالها لنيل الأجر ورضا العميل.`;
+
+  const paragraphs: string[] = aboutText.split('\n\n').filter((p: string) => p.trim());
+
   return (
     <section className="py-20 bg-white overflow-hidden">
       <div className="container mx-auto px-4">
@@ -14,12 +26,11 @@ export function AboutSection() {
               قوافل الزائرين.. <br/>
               <span className="text-secondary">رفيقك الأمين إلى البيت العتيق</span>
             </h2>
-            <p className="text-muted-foreground text-lg leading-relaxed mb-6">
-              تأسست مؤسسة قوافل الزائرين برؤية واضحة تهدف إلى تيسير رحلة ضيوف الرحمن، وتقديم خدمات نقل وإقامة تليق بمقام الزائر الكريم. نحن نجمع بين الأصالة في الضيافة العربية والحداثة في وسائل النقل والخدمات اللوجستية.
-            </p>
-            <p className="text-muted-foreground text-lg leading-relaxed mb-8">
-              فريقنا مكون من كوادر وطنية مدربة، نضع نصب أعيننا خدمة المعتمر والزائر كشرف عظيم ومسؤولية كبرى، نسعى من خلالها لنيل الأجر ورضا العميل.
-            </p>
+            {paragraphs.map((paragraph, index) => (
+              <p key={index} className="text-muted-foreground text-lg leading-relaxed mb-6">
+                {paragraph}
+              </p>
+            ))}
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {['خبرة تمتد لأكثر من 15 عاماً', 'أسطول حافلات موديل السنة', 'شراكات مع أرقى الفنادق', 'خدمة عملاء 24/7'].map((item, i) => (
