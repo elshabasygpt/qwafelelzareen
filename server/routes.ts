@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -968,6 +968,79 @@ export async function registerRoutes(
         });
       }
       res.status(500).json({ message: "خطأ في تحديث بيانات الشركة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Services Routes
+  // ============================================
+
+  // GET /api/services - Get all services (public)
+  app.get("/api/services", async (_req, res) => {
+    try {
+      const servicesList = await storage.getServices();
+      res.json(servicesList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الخدمات", error: error.message });
+    }
+  });
+
+  // POST /api/admin/services - Create new service (admin only)
+  app.post("/api/admin/services", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertServiceSchema.parse(req.body);
+      const service = await storage.createService(validatedData);
+      res.status(201).json(service);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الخدمة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء الخدمة", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/services/:id - Update service (admin only)
+  app.put("/api/admin/services/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الخدمة غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.title !== undefined) updateData.title = req.body.title;
+      if (req.body.description !== undefined) updateData.description = req.body.description;
+      if (req.body.icon !== undefined) updateData.icon = req.body.icon;
+      if (req.body.order !== undefined) updateData.order = Number(req.body.order);
+
+      const service = await storage.updateService(id, updateData);
+      if (!service) {
+        return res.status(404).json({ message: "الخدمة غير موجودة" });
+      }
+      res.json(service);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الخدمة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/services/:id - Delete service (admin only)
+  app.delete("/api/admin/services/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الخدمة غير صالح" });
+      }
+
+      const deleted = await storage.deleteService(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الخدمة غير موجودة" });
+      }
+      res.json({ message: "تم حذف الخدمة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الخدمة", error: error.message });
     }
   });
 
