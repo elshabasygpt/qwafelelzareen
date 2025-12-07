@@ -115,6 +115,15 @@ type Gallery = {
   createdAt: string;
 };
 
+type Service = {
+  id: number;
+  title: string;
+  description: string;
+  icon: string;
+  order: number;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -618,6 +627,46 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete gallery item');
+      }
+      return res.json();
+    },
+  },
+
+  services: {
+    getAll: async (): Promise<Service[]> => {
+      const res = await fetch('/api/services');
+      if (!res.ok) throw new Error('Failed to fetch services');
+      return res.json();
+    },
+    create: async (data: { title: string; description: string; icon: string; order?: number }): Promise<Service> => {
+      const res = await fetch('/api/admin/services', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create service');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{ title: string; description: string; icon: string; order: number }>): Promise<Service> => {
+      const res = await fetch(`/api/admin/services/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update service');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/services/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete service');
       }
       return res.json();
     },
