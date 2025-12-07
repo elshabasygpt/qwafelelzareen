@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star, Image, Download, Eye, EyeOff, Building2, Phone, Mail as MailIcon } from "lucide-react";
+import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star, Image, Download, Eye, EyeOff, Building2, Phone, Mail as MailIcon, ShieldCheck, Wrench } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -107,6 +107,15 @@ type CompanyInfo = {
   workHoursFriday: string | null;
   mapUrl: string | null;
   whatsapp: string | null;
+};
+
+type Service = {
+  id: number;
+  title: string;
+  description: string;
+  icon: string;
+  order: number;
+  createdAt: string;
 };
 
 export default function AdminDashboard() {
@@ -228,6 +237,15 @@ export default function AdminDashboard() {
   });
   const [uploadingAboutImage, setUploadingAboutImage] = useState(false);
 
+  // Services state
+  const [serviceForm, setServiceForm] = useState({
+    title: "",
+    description: "",
+    icon: "Bus",
+    order: "1",
+  });
+  const [editingService, setEditingService] = useState<Service | null>(null);
+
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: api.bookings.getAll,
@@ -278,6 +296,11 @@ export default function AdminDashboard() {
   const { data: companyInfo, isLoading: companyInfoLoading } = useQuery({
     queryKey: ['company-info'],
     queryFn: api.companyInfo.get,
+  });
+
+  const { data: services, isLoading: servicesLoading } = useQuery({
+    queryKey: ['services'],
+    queryFn: api.services.getAll,
   });
 
   useEffect(() => {
@@ -574,6 +597,43 @@ export default function AdminDashboard() {
     },
   });
 
+  const createServiceMutation = useMutation({
+    mutationFn: api.services.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['services'] });
+      toast({ title: "تمت إضافة الخدمة بنجاح" });
+      setServiceForm({ title: "", description: "", icon: "Bus", order: "1" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة الخدمة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateServiceMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<{ title: string; description: string; icon: string; order: number }> }) =>
+      api.services.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['services'] });
+      toast({ title: "تم تحديث الخدمة بنجاح" });
+      setEditingService(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث الخدمة", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteServiceMutation = useMutation({
+    mutationFn: api.services.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['services'] });
+      toast({ title: "تم حذف الخدمة بنجاح" });
+      setDeleteConfirmId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف الخدمة", description: error.message, variant: "destructive" });
+    },
+  });
+
   const createFeatureMutation = useMutation({
     mutationFn: ({ tripId, data }: { tripId: number; data: { name: string; icon?: string } }) =>
       api.tripFeatures.create(tripId, data),
@@ -865,6 +925,8 @@ export default function AdminDashboard() {
       deleteHotelMutation.mutate(deleteConfirmId.id);
     } else if (deleteConfirmId.type === 'gallery') {
       deleteGalleryMutation.mutate(deleteConfirmId.id);
+    } else if (deleteConfirmId.type === 'service') {
+      deleteServiceMutation.mutate(deleteConfirmId.id);
     }
   };
 
@@ -1308,7 +1370,7 @@ export default function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs defaultValue="trips" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-7 max-w-[1400px]">
+          <TabsList className="grid w-full grid-cols-9 max-w-[1600px]">
             <TabsTrigger value="trips" data-testid="tab-trips">إدارة الرحلات</TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">إدارة الحجوزات</TabsTrigger>
             <TabsTrigger value="contacts" data-testid="tab-contacts">رسائل التواصل</TabsTrigger>
@@ -1316,6 +1378,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="fleet" data-testid="tab-fleet">الأسطول</TabsTrigger>
             <TabsTrigger value="hotels" data-testid="tab-hotels">الفنادق</TabsTrigger>
             <TabsTrigger value="gallery" data-testid="tab-gallery">المعرض</TabsTrigger>
+            <TabsTrigger value="services" data-testid="tab-services">الخدمات</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">الإعدادات</TabsTrigger>
           </TabsList>
 
@@ -3115,6 +3178,185 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
 
+          {/* Services Tab */}
+          <TabsContent value="services" className="space-y-6">
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  إضافة خدمة جديدة
+                </CardTitle>
+                <CardDescription>أضف خدمات لعرضها في الصفحة الرئيسية</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>عنوان الخدمة *</Label>
+                    <Input 
+                      placeholder="مثال: نقل حديث ومكيف"
+                      value={serviceForm.title}
+                      onChange={(e) => setServiceForm({ ...serviceForm, title: e.target.value })}
+                      data-testid="input-service-title"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الأيقونة *</Label>
+                    <Select 
+                      value={serviceForm.icon} 
+                      onValueChange={(val) => setServiceForm({ ...serviceForm, icon: val })}
+                    >
+                      <SelectTrigger data-testid="select-service-icon">
+                        <SelectValue placeholder="اختر أيقونة" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Bus">باص</SelectItem>
+                        <SelectItem value="Hotel">فندق</SelectItem>
+                        <SelectItem value="Users">مجموعات</SelectItem>
+                        <SelectItem value="Star">نجمة</SelectItem>
+                        <SelectItem value="ShieldCheck">أمان</SelectItem>
+                        <SelectItem value="Clock">ساعة</SelectItem>
+                        <SelectItem value="MapPin">موقع</SelectItem>
+                        <SelectItem value="Phone">هاتف</SelectItem>
+                        <SelectItem value="Mail">بريد</SelectItem>
+                        <SelectItem value="Calendar">تقويم</SelectItem>
+                        <SelectItem value="DollarSign">سعر</SelectItem>
+                        <SelectItem value="Settings">إعدادات</SelectItem>
+                        <SelectItem value="Wrench">أدوات</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label>وصف الخدمة *</Label>
+                    <Input 
+                      placeholder="وصف مختصر للخدمة"
+                      value={serviceForm.description}
+                      onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
+                      data-testid="input-service-description"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>الترتيب</Label>
+                    <Input 
+                      type="number"
+                      placeholder="1"
+                      value={serviceForm.order}
+                      onChange={(e) => setServiceForm({ ...serviceForm, order: e.target.value })}
+                      data-testid="input-service-order"
+                    />
+                  </div>
+                </div>
+                <Button 
+                  className="mt-4 gap-2"
+                  onClick={() => {
+                    if (!serviceForm.title.trim() || !serviceForm.description.trim()) {
+                      toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+                      return;
+                    }
+                    createServiceMutation.mutate({
+                      title: serviceForm.title.trim(),
+                      description: serviceForm.description.trim(),
+                      icon: serviceForm.icon,
+                      order: parseInt(serviceForm.order) || 1,
+                    });
+                  }}
+                  disabled={createServiceMutation.isPending}
+                  data-testid="button-add-service"
+                >
+                  {createServiceMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة الخدمة
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Wrench className="w-5 h-5" />
+                  الخدمات الحالية
+                </CardTitle>
+                <CardDescription>عرض وتعديل الخدمات المتاحة</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {servicesLoading ? (
+                  <div className="flex justify-center items-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    <span className="mr-3 text-lg">جاري تحميل الخدمات...</span>
+                  </div>
+                ) : !services || services.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                    <Wrench className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>لا توجد خدمات مضافة</p>
+                    <p className="text-sm">أضف خدمات جديدة ليتم عرضها في الصفحة الرئيسية</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>الأيقونة</TableHead>
+                          <TableHead>العنوان</TableHead>
+                          <TableHead>الوصف</TableHead>
+                          <TableHead>الترتيب</TableHead>
+                          <TableHead>إجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {services.map((service: Service) => (
+                          <TableRow key={service.id} data-testid={`row-service-${service.id}`}>
+                            <TableCell>
+                              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                {service.icon === 'Bus' && <Bus className="w-5 h-5" />}
+                                {service.icon === 'Hotel' && <Hotel className="w-5 h-5" />}
+                                {service.icon === 'Users' && <Users className="w-5 h-5" />}
+                                {service.icon === 'Star' && <Star className="w-5 h-5" />}
+                                {service.icon === 'ShieldCheck' && <ShieldCheck className="w-5 h-5" />}
+                                {service.icon === 'Clock' && <Clock className="w-5 h-5" />}
+                                {service.icon === 'MapPin' && <MapPin className="w-5 h-5" />}
+                                {service.icon === 'Phone' && <Phone className="w-5 h-5" />}
+                                {service.icon === 'Mail' && <Mail className="w-5 h-5" />}
+                                {service.icon === 'Calendar' && <Calendar className="w-5 h-5" />}
+                                {service.icon === 'DollarSign' && <DollarSign className="w-5 h-5" />}
+                                {service.icon === 'Settings' && <Settings className="w-5 h-5" />}
+                                {service.icon === 'Wrench' && <Wrench className="w-5 h-5" />}
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-medium">{service.title}</TableCell>
+                            <TableCell className="max-w-xs truncate">{service.description}</TableCell>
+                            <TableCell>{service.order}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setEditingService(service)}
+                                  data-testid={`button-edit-service-${service.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'service', id: service.id })}
+                                  data-testid={`button-delete-service-${service.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           {/* Settings Tab */}
           <TabsContent value="settings">
             <Card className="border-none shadow-md">
@@ -3408,6 +3650,102 @@ export default function AdminDashboard() {
               data-testid="button-save-gallery"
             >
               {updateGalleryMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "حفظ التغييرات"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Service Dialog */}
+      <Dialog open={!!editingService} onOpenChange={(open) => {
+        if (!open) setEditingService(null);
+      }}>
+        <DialogContent dir="rtl" className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              تعديل الخدمة
+            </DialogTitle>
+          </DialogHeader>
+          {editingService && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>عنوان الخدمة *</Label>
+                <Input 
+                  value={editingService.title}
+                  onChange={(e) => setEditingService({ ...editingService, title: e.target.value })}
+                  data-testid="input-edit-service-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>الأيقونة *</Label>
+                <Select 
+                  value={editingService.icon} 
+                  onValueChange={(val) => setEditingService({ ...editingService, icon: val })}
+                >
+                  <SelectTrigger data-testid="select-edit-service-icon">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Bus">باص</SelectItem>
+                    <SelectItem value="Hotel">فندق</SelectItem>
+                    <SelectItem value="Users">مجموعات</SelectItem>
+                    <SelectItem value="Star">نجمة</SelectItem>
+                    <SelectItem value="ShieldCheck">أمان</SelectItem>
+                    <SelectItem value="Clock">ساعة</SelectItem>
+                    <SelectItem value="MapPin">موقع</SelectItem>
+                    <SelectItem value="Phone">هاتف</SelectItem>
+                    <SelectItem value="Mail">بريد</SelectItem>
+                    <SelectItem value="Calendar">تقويم</SelectItem>
+                    <SelectItem value="DollarSign">سعر</SelectItem>
+                    <SelectItem value="Settings">إعدادات</SelectItem>
+                    <SelectItem value="Wrench">أدوات</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>وصف الخدمة *</Label>
+                <Input 
+                  value={editingService.description}
+                  onChange={(e) => setEditingService({ ...editingService, description: e.target.value })}
+                  data-testid="input-edit-service-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>الترتيب</Label>
+                <Input 
+                  type="number"
+                  value={editingService.order}
+                  onChange={(e) => setEditingService({ ...editingService, order: parseInt(e.target.value) || 1 })}
+                  data-testid="input-edit-service-order"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingService(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              onClick={() => {
+                if (!editingService) return;
+                updateServiceMutation.mutate({
+                  id: editingService.id,
+                  data: {
+                    title: editingService.title,
+                    description: editingService.description,
+                    icon: editingService.icon,
+                    order: editingService.order,
+                  },
+                });
+              }}
+              disabled={updateServiceMutation.isPending}
+              data-testid="button-save-service"
+            >
+              {updateServiceMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 "حفظ التغييرات"

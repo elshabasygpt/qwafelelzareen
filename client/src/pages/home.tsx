@@ -3,15 +3,51 @@ import heroImage from "@assets/generated_images/panoramic_view_of_the_holy_kaaba
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "wouter";
-import { Bus, Hotel, MapPin, ShieldCheck, Clock, Users } from "lucide-react";
+import { Bus, Hotel, MapPin, ShieldCheck, Clock, Users, Star, Phone, Mail, Calendar, DollarSign, Settings, Wrench } from "lucide-react";
 import { AboutSection } from "@/components/home/about-section";
 import { PartnersSection } from "@/components/home/partners-section";
 import { GallerySection } from "@/components/home/gallery-section";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { FleetSection } from "@/components/home/fleet-section";
 import { HotelsSection } from "@/components/home/hotels-section";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+const defaultServices = [
+  { id: 1, title: "نقل حديث ومكيف", description: "أسطول من الحافلات الحديثة والمجهزة لضمان راحتكم طوال الرحلة مع سائقين محترفين.", icon: "Bus", order: 1 },
+  { id: 2, title: "حجوزات فندقية", description: "تعاقدات مع أفضل الفنادق في مكة المكرمة والمدينة المنورة بالقرب من الحرمين.", icon: "Hotel", order: 2 },
+  { id: 3, title: "خدمات VIP", description: "باقات خاصة للمجموعات والعائلات مع خدمات استثنائية تناسب احتياجاتكم.", icon: "Users", order: 3 },
+];
+
+function getIconComponent(iconName: string) {
+  const icons: Record<string, React.ReactNode> = {
+    Bus: <Bus className="w-12 h-12" />,
+    Hotel: <Hotel className="w-12 h-12" />,
+    Users: <Users className="w-12 h-12" />,
+    Star: <Star className="w-12 h-12" />,
+    ShieldCheck: <ShieldCheck className="w-12 h-12" />,
+    Clock: <Clock className="w-12 h-12" />,
+    MapPin: <MapPin className="w-12 h-12" />,
+    Phone: <Phone className="w-12 h-12" />,
+    Mail: <Mail className="w-12 h-12" />,
+    Calendar: <Calendar className="w-12 h-12" />,
+    DollarSign: <DollarSign className="w-12 h-12" />,
+    Settings: <Settings className="w-12 h-12" />,
+    Wrench: <Wrench className="w-12 h-12" />,
+  };
+  return icons[iconName] || <Bus className="w-12 h-12" />;
+}
 
 export default function Home() {
+  const { data: servicesData } = useQuery({
+    queryKey: ['services'],
+    queryFn: api.services.getAll,
+  });
+
+  const services = servicesData && servicesData.length > 0 
+    ? servicesData.sort((a, b) => a.order - b.order) 
+    : defaultServices;
+
   return (
     <Layout>
       {/* Hero Section */}
@@ -58,21 +94,14 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <ServiceCard 
-              icon={<Bus className="w-12 h-12" />}
-              title="نقل حديث ومكيف"
-              description="أسطول من الحافلات الحديثة والمجهزة لضمان راحتكم طوال الرحلة مع سائقين محترفين."
-            />
-            <ServiceCard 
-              icon={<Hotel className="w-12 h-12" />}
-              title="حجوزات فندقية"
-              description="تعاقدات مع أفضل الفنادق في مكة المكرمة والمدينة المنورة بالقرب من الحرمين."
-            />
-            <ServiceCard 
-              icon={<Users className="w-12 h-12" />}
-              title="خدمات VIP"
-              description="باقات خاصة للمجموعات والعائلات مع خدمات استثنائية تناسب احتياجاتكم."
-            />
+            {services.map((service) => (
+              <ServiceCard 
+                key={service.id}
+                icon={getIconComponent(service.icon)}
+                title={service.title}
+                description={service.description}
+              />
+            ))}
           </div>
         </div>
       </section>
