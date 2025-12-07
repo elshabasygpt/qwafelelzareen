@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -36,6 +36,12 @@ export interface IStorage {
   createDepartureCity(city: InsertDepartureCity): Promise<DepartureCity>;
   updateDepartureCity(id: number, city: Partial<InsertDepartureCity>): Promise<DepartureCity | undefined>;
   deleteDepartureCity(id: number): Promise<boolean>;
+  
+  getFleet(): Promise<Fleet[]>;
+  getFleetById(id: number): Promise<Fleet | undefined>;
+  createFleet(fleetItem: InsertFleet): Promise<Fleet>;
+  updateFleet(id: number, fleetItem: Partial<InsertFleet>): Promise<Fleet | undefined>;
+  deleteFleet(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -209,6 +215,39 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(departureCities).where(eq(departureCities.id, id));
     if (!existing) return false;
     await db.delete(departureCities).where(eq(departureCities.id, id));
+    return true;
+  }
+
+  async getFleet(): Promise<Fleet[]> {
+    return await db.select().from(fleet).orderBy(desc(fleet.createdAt));
+  }
+
+  async getFleetById(id: number): Promise<Fleet | undefined> {
+    const [fleetItem] = await db.select().from(fleet).where(eq(fleet.id, id));
+    return fleetItem || undefined;
+  }
+
+  async createFleet(insertFleet: InsertFleet): Promise<Fleet> {
+    const [fleetItem] = await db
+      .insert(fleet)
+      .values(insertFleet)
+      .returning();
+    return fleetItem;
+  }
+
+  async updateFleet(id: number, updateData: Partial<InsertFleet>): Promise<Fleet | undefined> {
+    const [fleetItem] = await db
+      .update(fleet)
+      .set(updateData)
+      .where(eq(fleet.id, id))
+      .returning();
+    return fleetItem || undefined;
+  }
+
+  async deleteFleet(id: number): Promise<boolean> {
+    const existing = await this.getFleetById(id);
+    if (!existing) return false;
+    await db.delete(fleet).where(eq(fleet.id, id));
     return true;
   }
 }

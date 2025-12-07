@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -634,6 +634,99 @@ export async function registerRoutes(
       res.json({ message: "تم حذف المدينة بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف المدينة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Fleet Routes
+  // ============================================
+
+  // GET /api/fleet - Get all fleet items (public)
+  app.get("/api/fleet", async (_req, res) => {
+    try {
+      const fleetItems = await storage.getFleet();
+      res.json(fleetItems);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الأسطول", error: error.message });
+    }
+  });
+
+  // GET /api/fleet/:id - Get fleet item by id (public)
+  app.get("/api/fleet/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المركبة غير صالح" });
+      }
+
+      const fleetItem = await storage.getFleetById(id);
+      if (!fleetItem) {
+        return res.status(404).json({ message: "المركبة غير موجودة" });
+      }
+      res.json(fleetItem);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المركبة", error: error.message });
+    }
+  });
+
+  // POST /api/admin/fleet - Create fleet item (admin only)
+  app.post("/api/admin/fleet", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertFleetSchema.parse(req.body);
+      const fleetItem = await storage.createFleet(validatedData);
+      res.status(201).json(fleetItem);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات المركبة غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إضافة المركبة", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/fleet/:id - Update fleet item (admin only)
+  app.put("/api/admin/fleet/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المركبة غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.name !== undefined) updateData.name = req.body.name;
+      if (req.body.type !== undefined) updateData.type = req.body.type;
+      if (req.body.description !== undefined) updateData.description = req.body.description;
+      if (req.body.features !== undefined) updateData.features = req.body.features;
+      if (req.body.image !== undefined) updateData.image = req.body.image;
+      if (req.body.videoUrl !== undefined) updateData.videoUrl = req.body.videoUrl || null;
+
+      const fleetItem = await storage.updateFleet(id, updateData);
+      if (!fleetItem) {
+        return res.status(404).json({ message: "المركبة غير موجودة" });
+      }
+      res.json(fleetItem);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث المركبة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/fleet/:id - Delete fleet item (admin only)
+  app.delete("/api/admin/fleet/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المركبة غير صالح" });
+      }
+
+      const deleted = await storage.deleteFleet(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "المركبة غير موجودة" });
+      }
+      res.json({ message: "تم حذف المركبة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف المركبة", error: error.message });
     }
   });
 

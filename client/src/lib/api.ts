@@ -64,6 +64,17 @@ type DepartureCity = {
   createdAt: string;
 };
 
+type Fleet = {
+  id: number;
+  name: string;
+  type: 'company' | 'private';
+  description: string;
+  features: string[];
+  image: string;
+  videoUrl: string | null;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -370,6 +381,67 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete departure city');
+      }
+      return res.json();
+    },
+  },
+
+  fleet: {
+    getAll: async (): Promise<Fleet[]> => {
+      const res = await fetch('/api/fleet');
+      if (!res.ok) throw new Error('Failed to fetch fleet');
+      return res.json();
+    },
+    getById: async (id: number): Promise<Fleet> => {
+      const res = await fetch(`/api/fleet/${id}`);
+      if (!res.ok) throw new Error('Failed to fetch fleet item');
+      return res.json();
+    },
+    create: async (data: {
+      name: string;
+      type: 'company' | 'private';
+      description: string;
+      features: string[];
+      image: string;
+      videoUrl?: string;
+    }): Promise<Fleet> => {
+      const res = await fetch('/api/admin/fleet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create fleet item');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{
+      name: string;
+      type: 'company' | 'private';
+      description: string;
+      features: string[];
+      image: string;
+      videoUrl: string | null;
+    }>): Promise<Fleet> => {
+      const res = await fetch(`/api/admin/fleet/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update fleet item');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/fleet/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete fleet item');
       }
       return res.json();
     },
