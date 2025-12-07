@@ -3,11 +3,125 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Hotel, Users, ArrowLeft, Loader2 } from "lucide-react";
+import { Calendar, MapPin, Hotel, Users, ArrowLeft, Loader2, Navigation } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
+
+type TripCityOption = {
+  id: number;
+  tripId: number;
+  cityName: string;
+  gatheringLocationUrl: string | null;
+  price: string;
+};
+
+function TripCard({ trip }: { trip: any }) {
+  const { data: cityOptions = [], isLoading: cityOptionsLoading } = useQuery({
+    queryKey: ['tripCityOptions', trip.id],
+    queryFn: () => api.tripCityOptions.getByTripId(trip.id),
+  });
+
+  const hasCityOptions = cityOptions.length > 0;
+  const minPrice = hasCityOptions 
+    ? Math.min(...cityOptions.map((opt: TripCityOption) => parseFloat(opt.price)))
+    : parseFloat(trip.price);
+
+  return (
+    <Card className="overflow-hidden group hover:shadow-xl transition-shadow duration-300 border-none shadow-md flex flex-col h-full">
+      <div className="relative h-48 overflow-hidden">
+        <img 
+          src={trip.image} 
+          alt={trip.title} 
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+        />
+        {trip.showPrice && (
+          <div className="absolute top-4 right-4 bg-secondary text-secondary-foreground px-3 py-1 rounded-full text-sm font-bold shadow-md">
+            {hasCityOptions ? `من ${minPrice}` : trip.price} ر.س
+          </div>
+        )}
+      </div>
+      
+      <CardHeader>
+        <div className="flex justify-between items-start">
+          <Badge variant="outline" className="mb-2 bg-primary/5 text-primary border-primary/20">
+            {trip.daysCount} أيام
+          </Badge>
+          <span className="text-sm text-muted-foreground flex items-center gap-1">
+            <Users className="w-3 h-3" />
+            {trip.capacity} مقعد
+          </span>
+        </div>
+        <CardTitle className="font-serif text-xl text-primary">{trip.title}</CardTitle>
+      </CardHeader>
+      
+      <CardContent className="space-y-4 flex-1">
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <Calendar className="w-4 h-4 text-secondary" />
+          <span>من {trip.departureDate} إلى {trip.returnDate}</span>
+        </div>
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <Hotel className="w-4 h-4 text-secondary" />
+          <span>الفندق: {trip.hotelName}</span>
+        </div>
+        
+        {/* City Options */}
+        {hasCityOptions ? (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-primary">
+              <MapPin className="w-4 h-4" />
+              <span>مدن الانطلاق المتاحة:</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {cityOptions.map((option: TripCityOption) => (
+                <div 
+                  key={option.id}
+                  className="inline-flex items-center gap-1 bg-muted px-2 py-1 rounded-md text-xs"
+                >
+                  {option.gatheringLocationUrl ? (
+                    <a 
+                      href={option.gatheringLocationUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="font-medium text-primary hover:underline flex items-center gap-1"
+                    >
+                      <Navigation className="w-3 h-3" />
+                      {option.cityName}
+                    </a>
+                  ) : (
+                    <span className="font-medium">{option.cityName}</span>
+                  )}
+                  {trip.showPrice && (
+                    <span className="text-secondary font-bold">({option.price} ر.س)</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <MapPin className="w-4 h-4 text-secondary" />
+            <span>الانطلاق من: {
+              trip.departureCity === 'Abha' ? 'أبها' : 
+              trip.departureCity === 'Jazan' ? 'جازان' : 
+              trip.departureCity === 'Khamis Mushait' ? 'خميس مشيط' : trip.departureCity
+            }</span>
+          </div>
+        )}
+      </CardContent>
+      
+      <CardFooter className="pt-4 border-t bg-muted/20">
+        <Button asChild className="w-full bg-primary hover:bg-primary/90 text-white gap-2 group-hover:bg-secondary group-hover:text-secondary-foreground transition-colors">
+          <Link href={`/booking?tripId=${trip.id}`}>
+            احجز الآن
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
 
 export default function Trips() {
   const [filterCity, setFilterCity] = useState<string>("all");
@@ -76,59 +190,7 @@ export default function Trips() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredTrips.map((trip) => (
-                <Card key={trip.id} className="overflow-hidden group hover:shadow-xl transition-shadow duration-300 border-none shadow-md flex flex-col h-full">
-                  <div className="relative h-48 overflow-hidden">
-                    <img 
-                      src={trip.image} 
-                      alt={trip.title} 
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                    <div className="absolute top-4 right-4 bg-secondary text-secondary-foreground px-3 py-1 rounded-full text-sm font-bold shadow-md">
-                      {trip.price} ر.س
-                    </div>
-                  </div>
-                  
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <Badge variant="outline" className="mb-2 bg-primary/5 text-primary border-primary/20">
-                        {trip.departureCity === 'Abha' ? 'أبها' : 
-                         trip.departureCity === 'Jazan' ? 'جازان' : 'خميس مشيط'}
-                      </Badge>
-                      <span className="text-sm text-muted-foreground flex items-center gap-1">
-                        <Users className="w-3 h-3" />
-                        {trip.capacity} مقعد
-                      </span>
-                    </div>
-                    <CardTitle className="font-serif text-xl text-primary">{trip.title}</CardTitle>
-                  </CardHeader>
-                  
-                  <CardContent className="space-y-4 flex-1">
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                      <Calendar className="w-4 h-4 text-secondary" />
-                      <span>تاريخ الرحلة: {trip.date}</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                      <Hotel className="w-4 h-4 text-secondary" />
-                      <span>الفندق: {trip.hotelName}</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                      <MapPin className="w-4 h-4 text-secondary" />
-                      <span>الانطلاق من: {
-                        trip.departureCity === 'Abha' ? 'أبها - المحطة الرئيسية' : 
-                        trip.departureCity === 'Jazan' ? 'جازان - الكورنيش' : 'خميس مشيط - وسط البلد'
-                      }</span>
-                    </div>
-                  </CardContent>
-                  
-                  <CardFooter className="pt-4 border-t bg-muted/20">
-                    <Button asChild className="w-full bg-primary hover:bg-primary/90 text-white gap-2 group-hover:bg-secondary group-hover:text-secondary-foreground transition-colors">
-                      <Link href={`/booking?tripId=${trip.id}`}>
-                        احجز الآن
-                        <ArrowLeft className="w-4 h-4" />
-                      </Link>
-                    </Button>
-                  </CardFooter>
-                </Card>
+                <TripCard key={trip.id} trip={trip} />
               ))}
             </div>
           )}

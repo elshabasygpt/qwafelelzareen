@@ -207,6 +207,7 @@ export const api = {
       nationalId: string;
       phone: string;
       passengersCount: number;
+      departureCity?: string;
     }) => {
       const res = await fetch('/api/bookings', {
         method: 'POST',

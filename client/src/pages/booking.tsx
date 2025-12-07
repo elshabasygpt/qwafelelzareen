@@ -3,35 +3,45 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useLocation, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, MapPin, Hotel, CheckCircle2, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { Calendar, MapPin, Hotel, CheckCircle2, Loader2, Navigation } from "lucide-react";
+import { useState, useEffect } from "react";
 import { Separator } from "@/components/ui/separator";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+type TripCityOption = {
+  id: number;
+  tripId: number;
+  cityName: string;
+  gatheringLocationUrl: string | null;
+  price: string;
+};
 
 const bookingSchema = z.object({
   fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
   nationalId: z.string().length(10, "رقم الهوية يجب أن يكون 10 أرقام"),
   phone: z.string().regex(/^05\d{8}$/, "رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام"),
   passengers: z.coerce.number().min(1, "يجب اختيار راكب واحد على الأقل").max(10, "الحد الأقصى 10 ركاب"),
+  departureCity: z.string().optional(),
 });
 
 type BookingFormValues = z.infer<typeof bookingSchema>;
 
 export default function Booking() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const search = useSearch();
   const params = new URLSearchParams(search);
   const tripId = Number(params.get("tripId"));
   const { toast } = useToast();
   const [isSuccess, setIsSuccess] = useState(false);
   const [bookingData, setBookingData] = useState<BookingFormValues | null>(null);
+  const [selectedCityOption, setSelectedCityOption] = useState<TripCityOption | null>(null);
 
   const { data: trip, isLoading: tripLoading } = useQuery({
     queryKey: ['trip', tripId],
@@ -39,9 +49,17 @@ export default function Booking() {
     enabled: !!tripId,
   });
 
+  const { data: cityOptions = [], isLoading: cityOptionsLoading } = useQuery({
+    queryKey: ['tripCityOptions', tripId],
+    queryFn: () => api.tripCityOptions.getByTripId(tripId),
+    enabled: !!tripId,
+  });
+
+  const hasCityOptions = cityOptions.length > 0;
+
   const bookingMutation = useMutation({
     mutationFn: api.bookings.create,
-    onSuccess: (data) => {
+    onSuccess: () => {
       toast({
         title: "تم الحجز بنجاح!",
         description: "شكراً لك، تم استلام طلب حجزك بنجاح",
@@ -63,7 +81,22 @@ export default function Booking() {
     }
   });
 
-  if (tripLoading) {
+  const selectedCity = form.watch("departureCity");
+  
+  useEffect(() => {
+    if (selectedCity && cityOptions.length > 0) {
+      const option = cityOptions.find((opt: TripCityOption) => opt.cityName === selectedCity);
+      setSelectedCityOption(option || null);
+    } else {
+      setSelectedCityOption(null);
+    }
+  }, [selectedCity, cityOptions]);
+
+  const currentPrice = selectedCityOption 
+    ? parseFloat(selectedCityOption.price) 
+    : (trip ? parseFloat(trip.price) : 0);
+
+  if (tripLoading || cityOptionsLoading) {
     return (
       <Layout>
         <div className="container mx-auto px-4 py-20 text-center">
@@ -92,6 +125,7 @@ export default function Booking() {
       nationalId: data.nationalId,
       phone: data.phone,
       passengersCount: data.passengers,
+      departureCity: data.departureCity || trip.departureCity,
     }, {
       onSuccess: () => {
         setBookingData(data);
@@ -102,6 +136,10 @@ export default function Booking() {
   };
 
   if (isSuccess && bookingData) {
+    const finalPrice = selectedCityOption 
+      ? parseFloat(selectedCityOption.price) 
+      : parseFloat(trip.price);
+
     return (
       <Layout>
         <div className="min-h-screen bg-muted/30 py-12 flex items-center justify-center">
@@ -122,12 +160,18 @@ export default function Booking() {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">التاريخ:</span>
-                  <span className="font-medium">{trip.date}</span>
+                  <span className="font-medium">{trip.departureDate} - {trip.returnDate}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">الفندق:</span>
                   <span className="font-medium">{trip.hotelName}</span>
                 </div>
+                {bookingData.departureCity && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">مدينة الانطلاق:</span>
+                    <span className="font-medium">{bookingData.departureCity}</span>
+                  </div>
+                )}
               </div>
 
               <div className="bg-muted/50 p-4 rounded-lg space-y-3">
@@ -146,10 +190,12 @@ export default function Booking() {
                 </div>
               </div>
 
-              <div className="flex justify-between items-center pt-4 border-t">
-                <span className="text-lg font-bold">الإجمالي:</span>
-                <span className="text-2xl font-bold text-secondary">{trip.price * bookingData.passengers} ر.س</span>
-              </div>
+              {trip.showPrice && (
+                <div className="flex justify-between items-center pt-4 border-t">
+                  <span className="text-lg font-bold">الإجمالي:</span>
+                  <span className="text-2xl font-bold text-secondary">{finalPrice * bookingData.passengers} ر.س</span>
+                </div>
+              )}
 
               <Button className="w-full" onClick={() => setLocation("/")}>العودة للرئيسية</Button>
             </CardContent>
@@ -179,24 +225,33 @@ export default function Booking() {
                   <div className="space-y-3">
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <Calendar className="w-4 h-4 text-secondary" />
-                      <span>{trip.date}</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                      <MapPin className="w-4 h-4 text-secondary" />
-                      <span>من: {trip.departureCity}</span>
+                      <span>{trip.departureDate} - {trip.returnDate}</span>
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <Hotel className="w-4 h-4 text-secondary" />
                       <span>{trip.hotelName}</span>
                     </div>
+                    {selectedCityOption && selectedCityOption.gatheringLocationUrl && (
+                      <a 
+                        href={selectedCityOption.gatheringLocationUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 text-sm text-primary hover:underline"
+                      >
+                        <Navigation className="w-4 h-4 text-secondary" />
+                        <span>موقع التجمع</span>
+                      </a>
+                    )}
                   </div>
                   
                   <Separator />
                   
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">سعر التذكرة</span>
-                    <span className="font-bold text-xl text-primary">{trip.price} ر.س</span>
-                  </div>
+                  {trip.showPrice && (
+                    <div className="flex justify-between items-center">
+                      <span className="font-medium">سعر التذكرة</span>
+                      <span className="font-bold text-xl text-primary">{currentPrice} ر.س</span>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -211,6 +266,34 @@ export default function Booking() {
                 <CardContent>
                   <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                      {/* City Selection if multiple cities available */}
+                      {hasCityOptions && (
+                        <FormField
+                          control={form.control}
+                          name="departureCity"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>مدينة الانطلاق</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="اختر مدينة الانطلاق" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {cityOptions.map((option: TripCityOption) => (
+                                    <SelectItem key={option.id} value={option.cityName}>
+                                      {option.cityName} {trip.showPrice && `(${option.price} ر.س)`}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      )}
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <FormField
                           control={form.control}
@@ -269,12 +352,14 @@ export default function Booking() {
                         />
                       </div>
 
-                      <div className="bg-primary/5 p-4 rounded-lg flex justify-between items-center mt-6">
-                        <span className="text-lg font-bold">المبلغ الإجمالي المتوقع:</span>
-                        <span className="text-3xl font-bold text-secondary">
-                          {(form.watch("passengers") || 1) * trip.price} ر.س
-                        </span>
-                      </div>
+                      {trip.showPrice && (
+                        <div className="bg-primary/5 p-4 rounded-lg flex justify-between items-center mt-6">
+                          <span className="text-lg font-bold">المبلغ الإجمالي المتوقع:</span>
+                          <span className="text-3xl font-bold text-secondary">
+                            {(form.watch("passengers") || 1) * currentPrice} ر.س
+                          </span>
+                        </div>
+                      )}
 
                       <Button 
                         type="submit" 

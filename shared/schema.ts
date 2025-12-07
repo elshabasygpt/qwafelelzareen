@@ -49,6 +49,7 @@ export const bookings = pgTable("bookings", {
   nationalId: text("national_id").notNull(),
   phone: text("phone").notNull(),
   passengersCount: integer("passengers_count").notNull(),
+  departureCity: text("departure_city"),
   status: text("status").notNull().default('pending'),
   createdAt: timestamp("created_at").defaultNow(),
 });
