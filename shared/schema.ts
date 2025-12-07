@@ -89,6 +89,19 @@ export const fleet = pgTable("fleet", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const hotels = pgTable("hotels", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  city: text("city").notNull(),
+  description: text("description").notNull(),
+  stars: integer("stars").notNull().default(3),
+  distanceToHaram: text("distance_to_haram"),
+  features: text("features").array().notNull(),
+  images: text("images").array().notNull(),
+  locationUrl: text("location_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -128,6 +141,11 @@ export const insertFleetSchema = createInsertSchema(fleet).omit({
   createdAt: true,
 });
 
+export const insertHotelSchema = createInsertSchema(hotels).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -151,3 +169,6 @@ export type InsertDepartureCity = z.infer<typeof insertDepartureCitySchema>;
 
 export type Fleet = typeof fleet.$inferSelect;
 export type InsertFleet = z.infer<typeof insertFleetSchema>;
+
+export type Hotel = typeof hotels.$inferSelect;
+export type InsertHotel = z.infer<typeof insertHotelSchema>;

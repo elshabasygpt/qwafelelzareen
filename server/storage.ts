@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet } from "@shared/schema";
+import { type User, type InsertUser, type Trip, type InsertTrip, type Booking, type InsertBooking, type Contact, type InsertContact, type TripFeature, type InsertTripFeature, type TripCityOption, type InsertTripCityOption, type DepartureCity, type InsertDepartureCity, type Fleet, type InsertFleet, type Hotel, type InsertHotel, users, trips, bookings, contacts, tripFeatures, tripCityOptions, departureCities, fleet, hotels } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -42,6 +42,12 @@ export interface IStorage {
   createFleet(fleetItem: InsertFleet): Promise<Fleet>;
   updateFleet(id: number, fleetItem: Partial<InsertFleet>): Promise<Fleet | undefined>;
   deleteFleet(id: number): Promise<boolean>;
+  
+  getHotels(): Promise<Hotel[]>;
+  getHotelById(id: number): Promise<Hotel | undefined>;
+  createHotel(hotel: InsertHotel): Promise<Hotel>;
+  updateHotel(id: number, hotel: Partial<InsertHotel>): Promise<Hotel | undefined>;
+  deleteHotel(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -248,6 +254,39 @@ export class DatabaseStorage implements IStorage {
     const existing = await this.getFleetById(id);
     if (!existing) return false;
     await db.delete(fleet).where(eq(fleet.id, id));
+    return true;
+  }
+
+  async getHotels(): Promise<Hotel[]> {
+    return await db.select().from(hotels).orderBy(desc(hotels.createdAt));
+  }
+
+  async getHotelById(id: number): Promise<Hotel | undefined> {
+    const [hotel] = await db.select().from(hotels).where(eq(hotels.id, id));
+    return hotel || undefined;
+  }
+
+  async createHotel(insertHotel: InsertHotel): Promise<Hotel> {
+    const [hotel] = await db
+      .insert(hotels)
+      .values(insertHotel)
+      .returning();
+    return hotel;
+  }
+
+  async updateHotel(id: number, updateData: Partial<InsertHotel>): Promise<Hotel | undefined> {
+    const [hotel] = await db
+      .update(hotels)
+      .set(updateData)
+      .where(eq(hotels.id, id))
+      .returning();
+    return hotel || undefined;
+  }
+
+  async deleteHotel(id: number): Promise<boolean> {
+    const existing = await this.getHotelById(id);
+    if (!existing) return false;
+    await db.delete(hotels).where(eq(hotels.id, id));
     return true;
   }
 }
