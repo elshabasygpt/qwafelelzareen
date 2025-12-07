@@ -227,6 +227,7 @@ export const api = {
       adultsCount: number;
       childrenCount: number;
       childrenAges?: string;
+      additionalPassengers?: string;
       departureCity?: string;
       roomType?: string;
     }) => {

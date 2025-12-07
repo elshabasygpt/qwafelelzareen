@@ -54,6 +54,7 @@ export const bookings = pgTable("bookings", {
   adultsCount: integer("adults_count").notNull().default(1),
   childrenCount: integer("children_count").notNull().default(0),
   childrenAges: text("children_ages"),
+  additionalPassengers: text("additional_passengers"),
   departureCity: text("departure_city"),
   roomType: text("room_type").notNull().default('shared'),
   status: text("status").notNull().default('pending'),

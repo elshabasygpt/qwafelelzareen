@@ -47,6 +47,7 @@ export default function Booking() {
   const [bookingData, setBookingData] = useState<BookingFormValues | null>(null);
   const [selectedCityOption, setSelectedCityOption] = useState<TripCityOption | null>(null);
   const [childrenAges, setChildrenAges] = useState<number[]>([]);
+  const [additionalPassengers, setAdditionalPassengers] = useState<{ name: string; nationalId: string }[]>([]);
 
   const { data: trip, isLoading: tripLoading } = useQuery({
     queryKey: ['trip', tripId],
@@ -117,10 +118,31 @@ export default function Booking() {
     }
   }, [childrenCountValue, childrenAges.length]);
 
+  useEffect(() => {
+    const additionalCount = adultsCount - 1;
+    const newPassengers = [...additionalPassengers];
+    if (additionalCount > additionalPassengers.length) {
+      for (let i = additionalPassengers.length; i < additionalCount; i++) {
+        newPassengers.push({ name: "", nationalId: "" });
+      }
+    } else if (additionalCount < additionalPassengers.length) {
+      newPassengers.length = Math.max(0, additionalCount);
+    }
+    if (newPassengers.length !== additionalPassengers.length) {
+      setAdditionalPassengers(newPassengers);
+    }
+  }, [adultsCount, additionalPassengers.length]);
+
   const handleChildAgeChange = (index: number, age: number) => {
     const newAges = [...childrenAges];
     newAges[index] = age;
     setChildrenAges(newAges);
+  };
+
+  const handleAdditionalPassengerChange = (index: number, field: 'name' | 'nationalId', value: string) => {
+    const newPassengers = [...additionalPassengers];
+    newPassengers[index] = { ...newPassengers[index], [field]: value };
+    setAdditionalPassengers(newPassengers);
   };
 
   const getBasePrice = () => {
@@ -178,6 +200,9 @@ export default function Booking() {
 
   const onSubmit = (data: BookingFormValues) => {
     const childrenAgesStr = childrenAges.length > 0 ? childrenAges.join(',') : undefined;
+    const additionalPassengersStr = additionalPassengers.length > 0 
+      ? JSON.stringify(additionalPassengers.filter(p => p.name.trim() || p.nationalId.trim()))
+      : undefined;
     
     bookingMutation.mutate({
       tripId,
@@ -188,6 +213,7 @@ export default function Booking() {
       adultsCount: data.adultsCount,
       childrenCount: data.childrenCount,
       childrenAges: childrenAgesStr,
+      additionalPassengers: additionalPassengersStr,
       departureCity: data.departureCity || trip.departureCity,
       roomType: data.roomType,
     }, {
@@ -387,69 +413,67 @@ export default function Booking() {
                         />
                       )}
 
-                      {/* Room Type Selection */}
-                      {hasPrivateRooms && (
-                        <FormField
-                          control={form.control}
-                          name="roomType"
-                          render={({ field }) => (
-                            <FormItem className="space-y-3">
-                              <FormLabel className="text-base font-medium">نوع الغرفة</FormLabel>
-                              <FormControl>
-                                <RadioGroup
-                                  onValueChange={field.onChange}
-                                  defaultValue={field.value}
-                                  className="flex flex-col space-y-2"
-                                >
+                      {/* Room Type Selection - Always shown */}
+                      <FormField
+                        control={form.control}
+                        name="roomType"
+                        render={({ field }) => (
+                          <FormItem className="space-y-3">
+                            <FormLabel className="text-base font-medium">نوع الغرفة</FormLabel>
+                            <FormControl>
+                              <RadioGroup
+                                onValueChange={field.onChange}
+                                defaultValue={field.value}
+                                className="flex flex-col space-y-2"
+                              >
+                                <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
+                                  <RadioGroupItem value="shared" id="shared" data-testid="radio-shared-room" />
+                                  <Label htmlFor="shared" className="flex-1 cursor-pointer">
+                                    <div className="flex justify-between items-center">
+                                      <span className="font-medium">غرفة مشتركة</span>
+                                      {trip.showPrice && (
+                                        <span className="text-secondary font-bold">{getBasePrice()} ر.س</span>
+                                      )}
+                                    </div>
+                                    <p className="text-sm text-muted-foreground">السعر الأساسي للرحلة</p>
+                                  </Label>
+                                </div>
+                                
+                                {trip.privateDoubleRoomPrice && (
                                   <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
-                                    <RadioGroupItem value="shared" id="shared" data-testid="radio-shared-room" />
-                                    <Label htmlFor="shared" className="flex-1 cursor-pointer">
+                                    <RadioGroupItem value="private_double" id="private_double" data-testid="radio-double-room" />
+                                    <Label htmlFor="private_double" className="flex-1 cursor-pointer">
                                       <div className="flex justify-between items-center">
-                                        <span className="font-medium">غرفة مشتركة</span>
+                                        <span className="font-medium">غرفة خاصة ثنائية</span>
                                         {trip.showPrice && (
-                                          <span className="text-secondary font-bold">{getBasePrice()} ر.س</span>
+                                          <span className="text-secondary font-bold">{trip.privateDoubleRoomPrice} ر.س</span>
                                         )}
                                       </div>
-                                      <p className="text-sm text-muted-foreground">السعر الأساسي للرحلة</p>
+                                      <p className="text-sm text-muted-foreground">غرفة خاصة لشخصين</p>
                                     </Label>
                                   </div>
-                                  
-                                  {trip.privateDoubleRoomPrice && (
-                                    <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
-                                      <RadioGroupItem value="private_double" id="private_double" data-testid="radio-double-room" />
-                                      <Label htmlFor="private_double" className="flex-1 cursor-pointer">
-                                        <div className="flex justify-between items-center">
-                                          <span className="font-medium">غرفة خاصة ثنائية</span>
-                                          {trip.showPrice && (
-                                            <span className="text-secondary font-bold">{trip.privateDoubleRoomPrice} ر.س</span>
-                                          )}
-                                        </div>
-                                        <p className="text-sm text-muted-foreground">غرفة خاصة لشخصين</p>
-                                      </Label>
-                                    </div>
-                                  )}
-                                  
-                                  {trip.privateTripleRoomPrice && (
-                                    <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
-                                      <RadioGroupItem value="private_triple" id="private_triple" data-testid="radio-triple-room" />
-                                      <Label htmlFor="private_triple" className="flex-1 cursor-pointer">
-                                        <div className="flex justify-between items-center">
-                                          <span className="font-medium">غرفة خاصة ثلاثية</span>
-                                          {trip.showPrice && (
-                                            <span className="text-secondary font-bold">{trip.privateTripleRoomPrice} ر.س</span>
-                                          )}
-                                        </div>
-                                        <p className="text-sm text-muted-foreground">غرفة خاصة لثلاثة أشخاص</p>
-                                      </Label>
-                                    </div>
-                                  )}
-                                </RadioGroup>
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      )}
+                                )}
+                                
+                                {trip.privateTripleRoomPrice && (
+                                  <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
+                                    <RadioGroupItem value="private_triple" id="private_triple" data-testid="radio-triple-room" />
+                                    <Label htmlFor="private_triple" className="flex-1 cursor-pointer">
+                                      <div className="flex justify-between items-center">
+                                        <span className="font-medium">غرفة خاصة ثلاثية</span>
+                                        {trip.showPrice && (
+                                          <span className="text-secondary font-bold">{trip.privateTripleRoomPrice} ر.س</span>
+                                        )}
+                                      </div>
+                                      <p className="text-sm text-muted-foreground">غرفة خاصة لثلاثة أشخاص</p>
+                                    </Label>
+                                  </div>
+                                )}
+                              </RadioGroup>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <FormField
@@ -564,6 +588,38 @@ export default function Booking() {
                                 </div>
                               ))}
                             </div>
+                          </div>
+                        )}
+
+                        {/* Additional Adults Details */}
+                        {additionalPassengers.length > 0 && (
+                          <div className="space-y-4 pt-4 border-t">
+                            <Label className="text-sm font-medium text-primary">بيانات الركاب الإضافيين</Label>
+                            {additionalPassengers.map((passenger, index) => (
+                              <div key={index} className="bg-muted/30 p-3 rounded-lg space-y-3">
+                                <Label className="text-sm font-bold">راكب {index + 2}</Label>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <Label className="text-xs text-muted-foreground">الاسم الرباعي</Label>
+                                    <Input
+                                      placeholder="الاسم كما في الهوية"
+                                      value={passenger.name}
+                                      onChange={(e) => handleAdditionalPassengerChange(index, 'name', e.target.value)}
+                                      data-testid={`input-passenger-name-${index}`}
+                                    />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-xs text-muted-foreground">رقم الهوية / الإقامة</Label>
+                                    <Input
+                                      placeholder="10xxxxxxxxx"
+                                      value={passenger.nationalId}
+                                      onChange={(e) => handleAdditionalPassengerChange(index, 'nationalId', e.target.value)}
+                                      data-testid={`input-passenger-id-${index}`}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </div>
