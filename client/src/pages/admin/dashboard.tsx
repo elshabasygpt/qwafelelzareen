@@ -1459,7 +1459,7 @@ export default function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs defaultValue="trips" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-9 max-w-[1600px]">
+          <TabsList className="grid w-full grid-cols-11 max-w-[1800px]">
             <TabsTrigger value="trips" data-testid="tab-trips">إدارة الرحلات</TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">إدارة الحجوزات</TabsTrigger>
             <TabsTrigger value="contacts" data-testid="tab-contacts">رسائل التواصل</TabsTrigger>
@@ -1469,6 +1469,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="gallery" data-testid="tab-gallery">المعرض</TabsTrigger>
             <TabsTrigger value="services" data-testid="tab-services">الخدمات</TabsTrigger>
             <TabsTrigger value="why-choose-us" data-testid="tab-why-choose-us">لماذا نحن</TabsTrigger>
+            <TabsTrigger value="partners" data-testid="tab-partners">الشركاء</TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">الإعدادات</TabsTrigger>
           </TabsList>
 

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, insertWhyChooseUsSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, insertWhyChooseUsSchema, insertPartnerSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -1110,6 +1110,80 @@ export async function registerRoutes(
       res.json({ message: "تم حذف العنصر بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف العنصر", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Partners Routes
+  // ============================================
+
+  // GET /api/partners - Get all partners (public)
+  app.get("/api/partners", async (_req, res) => {
+    try {
+      const partners = await storage.getPartners();
+      res.json(partners);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الشركاء", error: error.message });
+    }
+  });
+
+  // POST /api/admin/partners - Create new partner (admin only)
+  app.post("/api/admin/partners", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertPartnerSchema.parse(req.body);
+      const partner = await storage.createPartner(validatedData);
+      res.status(201).json(partner);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الشريك غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء الشريك", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/partners/:id - Update partner (admin only)
+  app.put("/api/admin/partners/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الشريك غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.name !== undefined) updateData.name = req.body.name;
+      if (req.body.description !== undefined) updateData.description = req.body.description;
+      if (req.body.image !== undefined) updateData.image = req.body.image;
+      if (req.body.type !== undefined) updateData.type = req.body.type;
+      if (req.body.order !== undefined) updateData.order = Number(req.body.order);
+
+      const partner = await storage.updatePartner(id, updateData);
+      if (!partner) {
+        return res.status(404).json({ message: "الشريك غير موجود" });
+      }
+      res.json(partner);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الشريك", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/partners/:id - Delete partner (admin only)
+  app.delete("/api/admin/partners/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الشريك غير صالح" });
+      }
+
+      const deleted = await storage.deletePartner(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الشريك غير موجود" });
+      }
+      res.json({ message: "تم حذف الشريك بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الشريك", error: error.message });
     }
   });
 

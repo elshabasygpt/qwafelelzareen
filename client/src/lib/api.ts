@@ -133,6 +133,16 @@ type WhyChooseUs = {
   createdAt: string;
 };
 
+type Partner = {
+  id: number;
+  name: string;
+  description: string;
+  image: string;
+  type: 'success' | 'charity' | 'supporter';
+  order: number;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -716,6 +726,46 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete item');
+      }
+      return res.json();
+    },
+  },
+
+  partners: {
+    getAll: async (): Promise<Partner[]> => {
+      const res = await fetch('/api/partners');
+      if (!res.ok) throw new Error('Failed to fetch partners');
+      return res.json();
+    },
+    create: async (data: { name: string; description: string; image: string; type: 'success' | 'charity' | 'supporter'; order?: number }): Promise<Partner> => {
+      const res = await fetch('/api/admin/partners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create partner');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{ name: string; description: string; image: string; type: 'success' | 'charity' | 'supporter'; order: number }>): Promise<Partner> => {
+      const res = await fetch(`/api/admin/partners/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update partner');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/partners/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete partner');
       }
       return res.json();
     },
