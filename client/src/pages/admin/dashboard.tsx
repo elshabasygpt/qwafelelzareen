@@ -60,6 +60,19 @@ type Fleet = {
   createdAt: string;
 };
 
+type Hotel = {
+  id: number;
+  name: string;
+  city: string;
+  description: string;
+  stars: number;
+  distanceToHaram: string;
+  features: string[];
+  images: string[];
+  locationUrl: string | null;
+  createdAt: string;
+};
+
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -120,6 +133,23 @@ export default function AdminDashboard() {
   const [uploadingEditFleetImage, setUploadingEditFleetImage] = useState(false);
   const [editFleetNewFeature, setEditFleetNewFeature] = useState("");
 
+  // Hotels state
+  const [hotelForm, setHotelForm] = useState({
+    name: "",
+    city: "مكة المكرمة",
+    description: "",
+    stars: "5",
+    distanceToHaram: "",
+    features: [] as string[],
+    images: [] as string[],
+    locationUrl: "",
+  });
+  const [newHotelFeature, setNewHotelFeature] = useState("");
+  const [editingHotel, setEditingHotel] = useState<Hotel | null>(null);
+  const [uploadingHotelImage, setUploadingHotelImage] = useState(false);
+  const [uploadingEditHotelImage, setUploadingEditHotelImage] = useState(false);
+  const [editHotelNewFeature, setEditHotelNewFeature] = useState("");
+
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: api.bookings.getAll,
@@ -155,6 +185,11 @@ export default function AdminDashboard() {
   const { data: fleetItems, isLoading: fleetLoading } = useQuery({
     queryKey: ['fleet'],
     queryFn: api.fleet.getAll,
+  });
+
+  const { data: hotels, isLoading: hotelsLoading } = useQuery({
+    queryKey: ['hotels'],
+    queryFn: api.hotels.getAll,
   });
 
   const createDepartureCityMutation = useMutation({
@@ -472,6 +507,42 @@ export default function AdminDashboard() {
     },
   });
 
+  const createHotelMutation = useMutation({
+    mutationFn: api.hotels.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hotels'] });
+      toast({ title: "تمت إضافة الفندق بنجاح" });
+      setHotelForm({ name: "", city: "مكة المكرمة", description: "", stars: "5", distanceToHaram: "", features: [], images: [], locationUrl: "" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة الفندق", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateHotelMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<Hotel> }) => api.hotels.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hotels'] });
+      toast({ title: "تم تحديث الفندق بنجاح" });
+      setEditingHotel(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث الفندق", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteHotelMutation = useMutation({
+    mutationFn: api.hotels.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hotels'] });
+      toast({ title: "تم حذف الفندق بنجاح" });
+      setDeleteConfirmId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف الفندق", description: error.message, variant: "destructive" });
+    },
+  });
+
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => {
@@ -559,7 +630,101 @@ export default function AdminDashboard() {
       deleteContactMutation.mutate(deleteConfirmId.id);
     } else if (deleteConfirmId.type === 'fleet') {
       deleteFleetMutation.mutate(deleteConfirmId.id);
+    } else if (deleteConfirmId.type === 'hotel') {
+      deleteHotelMutation.mutate(deleteConfirmId.id);
     }
+  };
+
+  const handleHotelImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (isEdit) {
+      setUploadingEditHotelImage(true);
+    } else {
+      setUploadingHotelImage(true);
+    }
+    
+    try {
+      const result = await api.upload(file);
+      if (isEdit && editingHotel) {
+        setEditingHotel({ ...editingHotel, images: [...editingHotel.images, result.url] });
+      } else {
+        setHotelForm({ ...hotelForm, images: [...hotelForm.images, result.url] });
+      }
+      toast({ title: "تم رفع الصورة بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+    } finally {
+      if (isEdit) {
+        setUploadingEditHotelImage(false);
+      } else {
+        setUploadingHotelImage(false);
+      }
+    }
+  };
+
+  const handleRemoveHotelImage = (index: number, isEdit = false) => {
+    if (isEdit && editingHotel) {
+      setEditingHotel({ ...editingHotel, images: editingHotel.images.filter((_, i) => i !== index) });
+    } else {
+      setHotelForm({ ...hotelForm, images: hotelForm.images.filter((_, i) => i !== index) });
+    }
+  };
+
+  const handleAddHotelFeature = () => {
+    if (!newHotelFeature.trim()) return;
+    setHotelForm({ ...hotelForm, features: [...hotelForm.features, newHotelFeature.trim()] });
+    setNewHotelFeature("");
+  };
+
+  const handleRemoveHotelFeature = (index: number) => {
+    setHotelForm({ ...hotelForm, features: hotelForm.features.filter((_, i) => i !== index) });
+  };
+
+  const handleAddEditHotelFeature = () => {
+    if (!editHotelNewFeature.trim() || !editingHotel) return;
+    setEditingHotel({ ...editingHotel, features: [...editingHotel.features, editHotelNewFeature.trim()] });
+    setEditHotelNewFeature("");
+  };
+
+  const handleRemoveEditHotelFeature = (index: number) => {
+    if (!editingHotel) return;
+    setEditingHotel({ ...editingHotel, features: editingHotel.features.filter((_, i) => i !== index) });
+  };
+
+  const handleCreateHotel = () => {
+    if (!hotelForm.name || !hotelForm.city || !hotelForm.description || !hotelForm.distanceToHaram) {
+      toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+      return;
+    }
+    createHotelMutation.mutate({
+      name: hotelForm.name,
+      city: hotelForm.city,
+      description: hotelForm.description,
+      stars: parseInt(hotelForm.stars),
+      distanceToHaram: hotelForm.distanceToHaram,
+      features: hotelForm.features,
+      images: hotelForm.images,
+      locationUrl: hotelForm.locationUrl || undefined,
+    });
+  };
+
+  const handleUpdateHotel = () => {
+    if (!editingHotel) return;
+    updateHotelMutation.mutate({
+      id: editingHotel.id,
+      data: {
+        name: editingHotel.name,
+        city: editingHotel.city,
+        description: editingHotel.description,
+        stars: editingHotel.stars,
+        distanceToHaram: editingHotel.distanceToHaram,
+        features: editingHotel.features,
+        images: editingHotel.images,
+        locationUrl: editingHotel.locationUrl,
+      },
+    });
   };
 
   const handleFleetImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {

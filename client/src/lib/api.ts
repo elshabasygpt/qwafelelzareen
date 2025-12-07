@@ -75,6 +75,19 @@ type Fleet = {
   createdAt: string;
 };
 
+type Hotel = {
+  id: number;
+  name: string;
+  city: string;
+  description: string;
+  stars: number;
+  distanceToHaram: string;
+  features: string[];
+  images: string[];
+  locationUrl: string | null;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -442,6 +455,71 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete fleet item');
+      }
+      return res.json();
+    },
+  },
+
+  hotels: {
+    getAll: async (): Promise<Hotel[]> => {
+      const res = await fetch('/api/hotels');
+      if (!res.ok) throw new Error('Failed to fetch hotels');
+      return res.json();
+    },
+    getById: async (id: number): Promise<Hotel> => {
+      const res = await fetch(`/api/hotels/${id}`);
+      if (!res.ok) throw new Error('Failed to fetch hotel');
+      return res.json();
+    },
+    create: async (data: {
+      name: string;
+      city: string;
+      description: string;
+      stars: number;
+      distanceToHaram: string;
+      features: string[];
+      images: string[];
+      locationUrl?: string;
+    }): Promise<Hotel> => {
+      const res = await fetch('/api/admin/hotels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create hotel');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{
+      name: string;
+      city: string;
+      description: string;
+      stars: number;
+      distanceToHaram: string;
+      features: string[];
+      images: string[];
+      locationUrl: string | null;
+    }>): Promise<Hotel> => {
+      const res = await fetch(`/api/admin/hotels/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update hotel');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/hotels/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete hotel');
       }
       return res.json();
     },

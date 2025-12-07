@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -727,6 +727,101 @@ export async function registerRoutes(
       res.json({ message: "تم حذف المركبة بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف المركبة", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Hotels Routes
+  // ============================================
+
+  // GET /api/hotels - Get all hotels (public)
+  app.get("/api/hotels", async (_req, res) => {
+    try {
+      const hotels = await storage.getHotels();
+      res.json(hotels);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الفنادق", error: error.message });
+    }
+  });
+
+  // GET /api/hotels/:id - Get hotel by id (public)
+  app.get("/api/hotels/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الفندق غير صالح" });
+      }
+
+      const hotel = await storage.getHotelById(id);
+      if (!hotel) {
+        return res.status(404).json({ message: "الفندق غير موجود" });
+      }
+      res.json(hotel);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الفندق", error: error.message });
+    }
+  });
+
+  // POST /api/admin/hotels - Create hotel (admin only)
+  app.post("/api/admin/hotels", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertHotelSchema.parse(req.body);
+      const hotel = await storage.createHotel(validatedData);
+      res.status(201).json(hotel);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          message: "بيانات الفندق غير صالحة", 
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "خطأ في إضافة الفندق", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/hotels/:id - Update hotel (admin only)
+  app.put("/api/admin/hotels/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الفندق غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.name !== undefined) updateData.name = req.body.name;
+      if (req.body.city !== undefined) updateData.city = req.body.city;
+      if (req.body.description !== undefined) updateData.description = req.body.description;
+      if (req.body.stars !== undefined) updateData.stars = Number(req.body.stars);
+      if (req.body.distanceToHaram !== undefined) updateData.distanceToHaram = req.body.distanceToHaram;
+      if (req.body.features !== undefined) updateData.features = req.body.features;
+      if (req.body.images !== undefined) updateData.images = req.body.images;
+      if (req.body.locationUrl !== undefined) updateData.locationUrl = req.body.locationUrl || null;
+
+      const hotel = await storage.updateHotel(id, updateData);
+      if (!hotel) {
+        return res.status(404).json({ message: "الفندق غير موجود" });
+      }
+      res.json(hotel);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الفندق", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/hotels/:id - Delete hotel (admin only)
+  app.delete("/api/admin/hotels/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الفندق غير صالح" });
+      }
+
+      const deleted = await storage.deleteHotel(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الفندق غير موجود" });
+      }
+      res.json({ message: "تم حذف الفندق بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الفندق", error: error.message });
     }
   });
 
