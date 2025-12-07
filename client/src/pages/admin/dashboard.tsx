@@ -357,14 +357,13 @@ export default function AdminDashboard() {
 
   const formatArabicDate = (dateStr: string) => {
     if (!dateStr) return '';
-    const date = new Date(dateStr);
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
     const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     const dayName = days[date.getDay()];
-    const day = date.getDate();
-    const month = months[date.getMonth()];
-    const year = date.getFullYear();
-    return `${dayName} ${day} ${month} ${year}`;
+    const monthName = months[date.getMonth()];
+    return `${dayName} ${day} ${monthName} ${year}`;
   };
 
   const handleSecondaryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
