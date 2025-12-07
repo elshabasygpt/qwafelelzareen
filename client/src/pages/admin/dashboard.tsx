@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star } from "lucide-react";
+import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star, Image } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -70,6 +70,17 @@ type Hotel = {
   features: string[];
   images: string[];
   locationUrl: string | null;
+  createdAt: string;
+};
+
+type Gallery = {
+  id: number;
+  title: string;
+  type: string;
+  url: string;
+  thumbnail: string | null;
+  tripName: string | null;
+  date: string | null;
   createdAt: string;
 };
 
@@ -150,6 +161,21 @@ export default function AdminDashboard() {
   const [uploadingEditHotelImage, setUploadingEditHotelImage] = useState(false);
   const [editHotelNewFeature, setEditHotelNewFeature] = useState("");
 
+  // Gallery state
+  const [galleryForm, setGalleryForm] = useState({
+    title: "",
+    type: "image" as 'image' | 'video',
+    url: "",
+    thumbnail: "",
+    tripName: "",
+    date: "",
+  });
+  const [editingGallery, setEditingGallery] = useState<Gallery | null>(null);
+  const [uploadingGalleryImage, setUploadingGalleryImage] = useState(false);
+  const [uploadingEditGalleryImage, setUploadingEditGalleryImage] = useState(false);
+  const [uploadingGalleryThumbnail, setUploadingGalleryThumbnail] = useState(false);
+  const [uploadingEditGalleryThumbnail, setUploadingEditGalleryThumbnail] = useState(false);
+
   const { data: bookings, isLoading: bookingsLoading } = useQuery({
     queryKey: ['admin-bookings'],
     queryFn: api.bookings.getAll,
@@ -190,6 +216,11 @@ export default function AdminDashboard() {
   const { data: hotels, isLoading: hotelsLoading } = useQuery({
     queryKey: ['hotels'],
     queryFn: api.hotels.getAll,
+  });
+
+  const { data: galleryItems, isLoading: galleryLoading } = useQuery({
+    queryKey: ['gallery'],
+    queryFn: api.gallery.getAll,
   });
 
   const createDepartureCityMutation = useMutation({
@@ -543,6 +574,42 @@ export default function AdminDashboard() {
     },
   });
 
+  const createGalleryMutation = useMutation({
+    mutationFn: api.gallery.create,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gallery'] });
+      toast({ title: "تمت إضافة عنصر المعرض بنجاح" });
+      setGalleryForm({ title: "", type: "image", url: "", thumbnail: "", tripName: "", date: "" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في إضافة عنصر المعرض", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateGalleryMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<Gallery> }) => api.gallery.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gallery'] });
+      toast({ title: "تم تحديث عنصر المعرض بنجاح" });
+      setEditingGallery(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في تحديث عنصر المعرض", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteGalleryMutation = useMutation({
+    mutationFn: api.gallery.delete,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gallery'] });
+      toast({ title: "تم حذف عنصر المعرض بنجاح" });
+      setDeleteConfirmId(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "خطأ في حذف عنصر المعرض", description: error.message, variant: "destructive" });
+    },
+  });
+
   const logoutMutation = useMutation({
     mutationFn: api.auth.logout,
     onSuccess: () => {
@@ -632,6 +699,8 @@ export default function AdminDashboard() {
       deleteFleetMutation.mutate(deleteConfirmId.id);
     } else if (deleteConfirmId.type === 'hotel') {
       deleteHotelMutation.mutate(deleteConfirmId.id);
+    } else if (deleteConfirmId.type === 'gallery') {
+      deleteGalleryMutation.mutate(deleteConfirmId.id);
     }
   };
 
@@ -723,6 +792,94 @@ export default function AdminDashboard() {
         features: editingHotel.features,
         images: editingHotel.images,
         locationUrl: editingHotel.locationUrl,
+      },
+    });
+  };
+
+  const handleGalleryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (isEdit) {
+      setUploadingEditGalleryImage(true);
+    } else {
+      setUploadingGalleryImage(true);
+    }
+    
+    try {
+      const result = await api.upload(file);
+      if (isEdit && editingGallery) {
+        setEditingGallery({ ...editingGallery, url: result.url });
+      } else {
+        setGalleryForm({ ...galleryForm, url: result.url });
+      }
+      toast({ title: "تم رفع الصورة بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+    } finally {
+      if (isEdit) {
+        setUploadingEditGalleryImage(false);
+      } else {
+        setUploadingGalleryImage(false);
+      }
+    }
+  };
+
+  const handleGalleryThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (isEdit) {
+      setUploadingEditGalleryThumbnail(true);
+    } else {
+      setUploadingGalleryThumbnail(true);
+    }
+    
+    try {
+      const result = await api.upload(file);
+      if (isEdit && editingGallery) {
+        setEditingGallery({ ...editingGallery, thumbnail: result.url });
+      } else {
+        setGalleryForm({ ...galleryForm, thumbnail: result.url });
+      }
+      toast({ title: "تم رفع الصورة المصغرة بنجاح" });
+    } catch (error: any) {
+      toast({ title: "خطأ في رفع الصورة", description: error.message, variant: "destructive" });
+    } finally {
+      if (isEdit) {
+        setUploadingEditGalleryThumbnail(false);
+      } else {
+        setUploadingGalleryThumbnail(false);
+      }
+    }
+  };
+
+  const handleCreateGallery = () => {
+    if (!galleryForm.title || !galleryForm.url) {
+      toast({ title: "يرجى ملء العنوان ورابط الوسائط", variant: "destructive" });
+      return;
+    }
+    createGalleryMutation.mutate({
+      title: galleryForm.title,
+      type: galleryForm.type,
+      url: galleryForm.url,
+      thumbnail: galleryForm.thumbnail || undefined,
+      tripName: galleryForm.tripName || undefined,
+      date: galleryForm.date || undefined,
+    });
+  };
+
+  const handleUpdateGallery = () => {
+    if (!editingGallery) return;
+    updateGalleryMutation.mutate({
+      id: editingGallery.id,
+      data: {
+        title: editingGallery.title,
+        type: editingGallery.type,
+        url: editingGallery.url,
+        thumbnail: editingGallery.thumbnail,
+        tripName: editingGallery.tripName,
+        date: editingGallery.date,
       },
     });
   };
@@ -914,13 +1071,14 @@ export default function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs defaultValue="trips" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6 max-w-[1200px]">
+          <TabsList className="grid w-full grid-cols-7 max-w-[1400px]">
             <TabsTrigger value="trips" data-testid="tab-trips">إدارة الرحلات</TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">إدارة الحجوزات</TabsTrigger>
             <TabsTrigger value="contacts" data-testid="tab-contacts">رسائل التواصل</TabsTrigger>
             <TabsTrigger value="cities" data-testid="tab-cities">مدن المغادرة</TabsTrigger>
             <TabsTrigger value="fleet" data-testid="tab-fleet">الأسطول</TabsTrigger>
             <TabsTrigger value="hotels" data-testid="tab-hotels">الفنادق</TabsTrigger>
+            <TabsTrigger value="gallery" data-testid="tab-gallery">المعرض</TabsTrigger>
           </TabsList>
 
           {/* Trips Management Tab */}
@@ -2312,8 +2470,346 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Gallery Management Tab */}
+          <TabsContent value="gallery" className="space-y-6">
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5" />
+                  إضافة عنصر للمعرض
+                </CardTitle>
+                <CardDescription>أضف صور أو فيديوهات من رحلات العمرة</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>العنوان</Label>
+                    <Input 
+                      placeholder="مثال: لحظات روحانية في الحرم" 
+                      value={galleryForm.title}
+                      onChange={(e) => setGalleryForm({ ...galleryForm, title: e.target.value })}
+                      data-testid="input-gallery-title"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>نوع الوسائط</Label>
+                    <Select 
+                      value={galleryForm.type} 
+                      onValueChange={(val: 'image' | 'video') => setGalleryForm({ ...galleryForm, type: val })}
+                    >
+                      <SelectTrigger data-testid="select-gallery-type">
+                        <SelectValue placeholder="اختر النوع" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="image">صورة</SelectItem>
+                        <SelectItem value="video">فيديو</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>اسم الرحلة (اختياري)</Label>
+                    <Input 
+                      placeholder="مثال: رحلة نهاية الأسبوع" 
+                      value={galleryForm.tripName}
+                      onChange={(e) => setGalleryForm({ ...galleryForm, tripName: e.target.value })}
+                      data-testid="input-gallery-trip-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>التاريخ (اختياري)</Label>
+                    <Input 
+                      type="date"
+                      value={galleryForm.date}
+                      onChange={(e) => setGalleryForm({ ...galleryForm, date: e.target.value })}
+                      data-testid="input-gallery-date"
+                    />
+                  </div>
+                </div>
+                {galleryForm.type === 'image' ? (
+                  <div className="space-y-2">
+                    <Label>رفع صورة</Label>
+                    <div className="flex items-center gap-4">
+                      <Input 
+                        type="file" 
+                        accept="image/*"
+                        onChange={(e) => handleGalleryImageUpload(e)}
+                        disabled={uploadingGalleryImage}
+                        className="flex-1"
+                        data-testid="input-gallery-image"
+                      />
+                      {uploadingGalleryImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                      {galleryForm.url && (
+                        <img src={galleryForm.url} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>رابط الفيديو (يوتيوب)</Label>
+                      <Input 
+                        type="url"
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        value={galleryForm.url}
+                        onChange={(e) => setGalleryForm({ ...galleryForm, url: e.target.value })}
+                        data-testid="input-gallery-video-url"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>صورة مصغرة للفيديو (اختياري)</Label>
+                      <div className="flex items-center gap-4">
+                        <Input 
+                          type="file" 
+                          accept="image/*"
+                          onChange={(e) => handleGalleryThumbnailUpload(e)}
+                          disabled={uploadingGalleryThumbnail}
+                          className="flex-1"
+                          data-testid="input-gallery-thumbnail"
+                        />
+                        {uploadingGalleryThumbnail && <Loader2 className="w-5 h-5 animate-spin" />}
+                        {galleryForm.thumbnail && (
+                          <img src={galleryForm.thumbnail} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+                <Button 
+                  onClick={handleCreateGallery}
+                  disabled={createGalleryMutation.isPending || !galleryForm.title || !galleryForm.url}
+                  className="gap-2"
+                  data-testid="button-create-gallery"
+                >
+                  {createGalleryMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PlusCircle className="w-4 h-4" />
+                  )}
+                  إضافة للمعرض
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-md">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Image className="w-5 h-5" />
+                  المعرض الحالي
+                </CardTitle>
+                <CardDescription>قائمة الصور والفيديوهات في المعرض</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {galleryLoading ? (
+                  <div className="flex justify-center items-center py-8">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  </div>
+                ) : !galleryItems || galleryItems.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <p>لا توجد عناصر في المعرض</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-right">الصورة</TableHead>
+                          <TableHead className="text-right">العنوان</TableHead>
+                          <TableHead className="text-right">النوع</TableHead>
+                          <TableHead className="text-right">الرحلة</TableHead>
+                          <TableHead className="text-right">التاريخ</TableHead>
+                          <TableHead className="text-right">الإجراءات</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {galleryItems.map((item: Gallery) => (
+                          <TableRow key={item.id} data-testid={`gallery-row-${item.id}`}>
+                            <TableCell>
+                              {item.type === 'image' ? (
+                                <img 
+                                  src={item.url} 
+                                  alt={item.title}
+                                  className="w-16 h-16 object-cover rounded"
+                                />
+                              ) : (
+                                <div className="w-16 h-16 bg-muted rounded flex items-center justify-center">
+                                  {item.thumbnail ? (
+                                    <img 
+                                      src={item.thumbnail} 
+                                      alt={item.title}
+                                      className="w-16 h-16 object-cover rounded"
+                                    />
+                                  ) : (
+                                    <span className="text-2xl">🎬</span>
+                                  )}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-medium">{item.title}</TableCell>
+                            <TableCell>
+                              <Badge variant={item.type === 'image' ? 'default' : 'secondary'}>
+                                {item.type === 'image' ? 'صورة' : 'فيديو'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>{item.tripName || '-'}</TableCell>
+                            <TableCell>{item.date || '-'}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setEditingGallery(item)}
+                                  data-testid={`button-edit-gallery-${item.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'gallery', id: item.id })}
+                                  data-testid={`button-delete-gallery-${item.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
       </main>
+
+      {/* Edit Gallery Dialog */}
+      <Dialog open={!!editingGallery} onOpenChange={(open) => {
+        if (!open) setEditingGallery(null);
+      }}>
+        <DialogContent dir="rtl" className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="w-5 h-5" />
+              تعديل عنصر المعرض
+            </DialogTitle>
+          </DialogHeader>
+          {editingGallery && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>العنوان</Label>
+                <Input 
+                  value={editingGallery.title}
+                  onChange={(e) => setEditingGallery({ ...editingGallery, title: e.target.value })}
+                  data-testid="input-edit-gallery-title"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>نوع الوسائط</Label>
+                <Select 
+                  value={editingGallery.type} 
+                  onValueChange={(val) => setEditingGallery({ ...editingGallery, type: val })}
+                >
+                  <SelectTrigger data-testid="select-edit-gallery-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="image">صورة</SelectItem>
+                    <SelectItem value="video">فيديو</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>اسم الرحلة</Label>
+                  <Input 
+                    value={editingGallery.tripName || ""}
+                    onChange={(e) => setEditingGallery({ ...editingGallery, tripName: e.target.value || null })}
+                    data-testid="input-edit-gallery-trip-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>التاريخ</Label>
+                  <Input 
+                    type="date"
+                    value={editingGallery.date || ""}
+                    onChange={(e) => setEditingGallery({ ...editingGallery, date: e.target.value || null })}
+                    data-testid="input-edit-gallery-date"
+                  />
+                </div>
+              </div>
+              {editingGallery.type === 'image' ? (
+                <div className="space-y-2">
+                  <Label>الصورة</Label>
+                  <div className="flex items-center gap-4">
+                    <Input 
+                      type="file" 
+                      accept="image/*"
+                      onChange={(e) => handleGalleryImageUpload(e, true)}
+                      disabled={uploadingEditGalleryImage}
+                      className="flex-1"
+                      data-testid="input-edit-gallery-image"
+                    />
+                    {uploadingEditGalleryImage && <Loader2 className="w-5 h-5 animate-spin" />}
+                    {editingGallery.url && (
+                      <img src={editingGallery.url} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>رابط الفيديو</Label>
+                    <Input 
+                      type="url"
+                      value={editingGallery.url}
+                      onChange={(e) => setEditingGallery({ ...editingGallery, url: e.target.value })}
+                      data-testid="input-edit-gallery-video-url"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>صورة مصغرة</Label>
+                    <div className="flex items-center gap-4">
+                      <Input 
+                        type="file" 
+                        accept="image/*"
+                        onChange={(e) => handleGalleryThumbnailUpload(e, true)}
+                        disabled={uploadingEditGalleryThumbnail}
+                        className="flex-1"
+                        data-testid="input-edit-gallery-thumbnail"
+                      />
+                      {uploadingEditGalleryThumbnail && <Loader2 className="w-5 h-5 animate-spin" />}
+                      {editingGallery.thumbnail && (
+                        <img src={editingGallery.thumbnail} alt="معاينة" className="w-16 h-16 object-cover rounded" />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingGallery(null)}>
+              إلغاء
+            </Button>
+            <Button 
+              onClick={handleUpdateGallery}
+              disabled={updateGalleryMutation.isPending}
+              data-testid="button-save-gallery"
+            >
+              {updateGalleryMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                "حفظ التغييرات"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Fleet Dialog */}
       <Dialog open={!!editingFleet} onOpenChange={(open) => {

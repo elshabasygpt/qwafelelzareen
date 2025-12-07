@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, type User } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -858,14 +858,11 @@ export async function registerRoutes(
   // POST /api/admin/gallery - Create gallery item (admin only)
   app.post("/api/admin/gallery", isAuthenticated, async (req, res) => {
     try {
-      const item = await storage.createGallery({
-        title: req.body.title,
-        type: req.body.type,
-        url: req.body.url,
-        thumbnail: req.body.thumbnail || null,
-        tripName: req.body.tripName || null,
-        date: req.body.date || null,
-      });
+      const parseResult = insertGallerySchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ message: "بيانات غير صالحة", errors: parseResult.error.errors });
+      }
+      const item = await storage.createGallery(parseResult.data);
       res.status(201).json(item);
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في إضافة العنصر", error: error.message });

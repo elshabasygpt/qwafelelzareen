@@ -88,6 +88,17 @@ type Hotel = {
   createdAt: string;
 };
 
+type Gallery = {
+  id: number;
+  title: string;
+  type: string;
+  url: string;
+  thumbnail: string | null;
+  tripName: string | null;
+  date: string | null;
+  createdAt: string;
+};
+
 export const api = {
   upload: async (file: File): Promise<{ url: string }> => {
     const formData = new FormData();
@@ -520,6 +531,51 @@ export const api = {
       if (!res.ok) {
         const error = await res.json();
         throw new Error(error.message || 'Failed to delete hotel');
+      }
+      return res.json();
+    },
+  },
+
+  gallery: {
+    getAll: async (): Promise<Gallery[]> => {
+      const res = await fetch('/api/gallery');
+      if (!res.ok) throw new Error('Failed to fetch gallery');
+      return res.json();
+    },
+    getById: async (id: number): Promise<Gallery> => {
+      const res = await fetch(`/api/gallery/${id}`);
+      if (!res.ok) throw new Error('Failed to fetch gallery item');
+      return res.json();
+    },
+    create: async (data: { title: string; type: string; url: string; thumbnail?: string; tripName?: string; date?: string }): Promise<Gallery> => {
+      const res = await fetch('/api/admin/gallery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create gallery item');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: Partial<{ title: string; type: string; url: string; thumbnail: string | null; tripName: string | null; date: string | null }>): Promise<Gallery> => {
+      const res = await fetch(`/api/admin/gallery/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update gallery item');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/gallery/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete gallery item');
       }
       return res.json();
     },

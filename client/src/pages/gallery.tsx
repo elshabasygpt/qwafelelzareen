@@ -1,15 +1,31 @@
-import { useState } from "react";
 import Layout from "@/components/layout";
-import { GALLERY_DATA } from "@/lib/mock-data";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PlayCircle, Image as ImageIcon, X, Calendar, MapPin } from "lucide-react";
+import { PlayCircle, Image as ImageIcon, X, Calendar, MapPin, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
+type GalleryItem = {
+  id: number;
+  title: string;
+  type: 'image' | 'video';
+  url: string;
+  thumbnail: string | null;
+  tripName: string | null;
+  date: string | null;
+  createdAt: string | null;
+};
+
 export default function Gallery() {
-  const photos = GALLERY_DATA.filter(item => item.type === 'image');
-  const videos = GALLERY_DATA.filter(item => item.type === 'video');
+  const { data: galleryItems = [], isLoading } = useQuery({
+    queryKey: ['gallery'],
+    queryFn: api.gallery.getAll,
+  });
+
+  const photos = galleryItems.filter((item: GalleryItem) => item.type === 'image');
+  const videos = galleryItems.filter((item: GalleryItem) => item.type === 'video');
 
   return (
     <Layout>
@@ -42,28 +58,61 @@ export default function Gallery() {
             </TabsList>
           </div>
 
-          <TabsContent value="all" className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {GALLERY_DATA.map((item) => (
-                <GalleryItem key={item.id} item={item} />
-              ))}
-            </div>
+          <TabsContent value="all" className="space-y-8" data-testid="tab-content-all">
+            {isLoading ? (
+              <div className="flex justify-center items-center py-20" data-testid="loading-spinner">
+                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              </div>
+            ) : galleryItems.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground" data-testid="empty-state-all">
+                <ImageIcon className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                <p className="text-xl">لا توجد صور أو فيديوهات بعد</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="gallery-grid-all">
+                {galleryItems.map((item: GalleryItem) => (
+                  <GalleryItemCard key={item.id} item={item} />
+                ))}
+              </div>
+            )}
           </TabsContent>
 
-          <TabsContent value="photos" className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {photos.map((item) => (
-                <GalleryItem key={item.id} item={item} />
-              ))}
-            </div>
+          <TabsContent value="photos" className="space-y-8" data-testid="tab-content-photos">
+            {isLoading ? (
+              <div className="flex justify-center items-center py-20">
+                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              </div>
+            ) : photos.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground" data-testid="empty-state-photos">
+                <ImageIcon className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                <p className="text-xl">لا توجد صور بعد</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="gallery-grid-photos">
+                {photos.map((item: GalleryItem) => (
+                  <GalleryItemCard key={item.id} item={item} />
+                ))}
+              </div>
+            )}
           </TabsContent>
 
-          <TabsContent value="videos" className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {videos.map((item) => (
-                <GalleryItem key={item.id} item={item} />
-              ))}
-            </div>
+          <TabsContent value="videos" className="space-y-8" data-testid="tab-content-videos">
+            {isLoading ? (
+              <div className="flex justify-center items-center py-20">
+                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              </div>
+            ) : videos.length === 0 ? (
+              <div className="text-center py-20 text-muted-foreground" data-testid="empty-state-videos">
+                <PlayCircle className="w-16 h-16 mx-auto mb-4 opacity-50" />
+                <p className="text-xl">لا توجد فيديوهات بعد</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="gallery-grid-videos">
+                {videos.map((item: GalleryItem) => (
+                  <GalleryItemCard key={item.id} item={item} />
+                ))}
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </div>
@@ -71,14 +120,14 @@ export default function Gallery() {
   );
 }
 
-function GalleryItem({ item }: { item: typeof GALLERY_DATA[0] }) {
+function GalleryItemCard({ item }: { item: GalleryItem }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Card className="overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300 group cursor-pointer bg-white">
+        <Card className="overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300 group cursor-pointer bg-white" data-testid={`card-gallery-${item.id}`}>
           <div className="relative aspect-[4/3] overflow-hidden">
             <img 
-              src={item.type === 'video' ? item.thumbnail : item.url} 
+              src={item.type === 'video' ? (item.thumbnail || item.url) : item.url} 
               alt={item.title} 
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
             />
@@ -99,14 +148,18 @@ function GalleryItem({ item }: { item: typeof GALLERY_DATA[0] }) {
           </div>
           <CardContent className="p-4 bg-white">
             <div className="flex justify-between items-center text-sm text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4" />
-                <span>{item.tripName}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4" />
-                <span>{item.date}</span>
-              </div>
+              {item.tripName && (
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4" />
+                  <span>{item.tripName}</span>
+                </div>
+              )}
+              {item.date && (
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4" />
+                  <span>{item.date}</span>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -149,11 +202,13 @@ function GalleryItem({ item }: { item: typeof GALLERY_DATA[0] }) {
           
           <div className="bg-black/90 text-white p-4">
             <h3 className="text-xl font-bold font-serif mb-1">{item.title}</h3>
-            <div className="flex gap-4 text-sm text-white/70">
-              <span>{item.tripName}</span>
-              <span>•</span>
-              <span>{item.date}</span>
-            </div>
+            {(item.tripName || item.date) && (
+              <div className="flex gap-4 text-sm text-white/70">
+                {item.tripName && <span>{item.tripName}</span>}
+                {item.tripName && item.date && <span>•</span>}
+                {item.date && <span>{item.date}</span>}
+              </div>
+            )}
           </div>
         </div>
       </DialogContent>
