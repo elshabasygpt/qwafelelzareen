@@ -2025,7 +2025,12 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <Dialog>
+                          <Dialog 
+                            open={editingTrip?.id === trip.id} 
+                            onOpenChange={(open) => {
+                              if (!open) setEditingTrip(null);
+                            }}
+                          >
                             <DialogTrigger asChild>
                               <Button 
                                 variant="outline" 
@@ -2038,11 +2043,11 @@ export default function AdminDashboard() {
                                 تعديل
                               </Button>
                             </DialogTrigger>
-                            <DialogContent className="max-w-lg" dir="rtl">
+                            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
                               <DialogHeader>
                                 <DialogTitle>تعديل الرحلة</DialogTitle>
                               </DialogHeader>
-                              {editingTrip && (
+                              {editingTrip?.id === trip.id && (
                                 <div className="space-y-4 py-4">
                                   <div className="space-y-2">
                                     <Label>عنوان الرحلة</Label>
