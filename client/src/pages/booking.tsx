@@ -160,7 +160,7 @@ export default function Booking() {
     return trip ? parseFloat(trip.price) : 0;
   };
 
-  const getPrivateRoomAdditionalPrice = (type: string) => {
+  const getPrivateRoomFlatFee = (type: string) => {
     if (!trip) return 0;
     switch (type) {
       case "private_single":
@@ -174,24 +174,26 @@ export default function Booking() {
     }
   };
 
-  const getMadinahVisitPrice = () => {
+  const getMadinahVisitPricePerPerson = () => {
     if (!trip || !trip.madinahVisitPrice) return 0;
     return parseFloat(trip.madinahVisitPrice);
   };
 
-  const getCurrentPrice = () => {
+  const getPerPersonPrice = () => {
     if (!trip) return 0;
     let price = getBasePrice();
-    price += getPrivateRoomAdditionalPrice(selectedRoomType);
     if (madinahVisitValue) {
-      price += getMadinahVisitPrice();
+      price += getMadinahVisitPricePerPerson();
     }
     return price;
   };
 
-  const currentPrice = getCurrentPrice();
   const payingPassengers = adultsCount + childrenCountValue;
   const totalPassengers = payingPassengers + infantsCountValue;
+  
+  const perPersonPrice = getPerPersonPrice();
+  const privateRoomFlatFee = getPrivateRoomFlatFee(selectedRoomType);
+  const totalPrice = (perPersonPrice * payingPassengers) + privateRoomFlatFee;
 
   const getRoomTypeName = (type: string) => {
     switch (type) {
@@ -251,7 +253,7 @@ export default function Booking() {
       madinahVisit: data.madinahVisit || false,
     }, {
       onSuccess: () => {
-        setConfirmedPrice(currentPrice);
+        setConfirmedPrice(totalPrice);
         setBookingData(data);
         setIsSuccess(true);
         window.scrollTo(0, 0);
@@ -350,7 +352,7 @@ export default function Booking() {
               {trip.showPrice && (
                 <div className="flex justify-between items-center pt-4 border-t">
                   <span className="text-lg font-bold">الإجمالي:</span>
-                  <span className="text-2xl font-bold text-secondary">{confirmedPrice * payingPax} ر.س</span>
+                  <span className="text-2xl font-bold text-secondary">{confirmedPrice} ر.س</span>
                 </div>
               )}
 
@@ -412,9 +414,21 @@ export default function Booking() {
                   <Separator />
                   
                   {trip.showPrice && (
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium">سعر التذكرة</span>
-                      <span className="font-bold text-xl text-primary">{currentPrice} ر.س</span>
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="font-medium">سعر الفرد</span>
+                        <span className="font-bold text-primary">{perPersonPrice} ر.س</span>
+                      </div>
+                      {privateRoomFlatFee > 0 && (
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">رسوم الغرفة الخاصة</span>
+                          <span className="font-medium text-secondary">+{privateRoomFlatFee} ر.س</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center border-t pt-2">
+                        <span className="font-bold">الإجمالي</span>
+                        <span className="font-bold text-xl text-primary">{totalPrice} ر.س</span>
+                      </div>
                     </div>
                   )}
                 </CardContent>
@@ -553,7 +567,7 @@ export default function Booking() {
                                 </Label>
                               </div>
                               {trip.showPrice && (
-                                <span className="text-secondary font-bold">+{getMadinahVisitPrice()} ر.س</span>
+                                <span className="text-secondary font-bold">+{getMadinahVisitPricePerPerson()} ر.س/للفرد</span>
                               )}
                             </FormItem>
                           )}
@@ -759,11 +773,25 @@ export default function Booking() {
                       </div>
 
                       {trip.showPrice && (
-                        <div className="bg-primary/5 p-4 rounded-lg flex justify-between items-center mt-6">
-                          <span className="text-lg font-bold">المبلغ الإجمالي المتوقع:</span>
-                          <span className="text-3xl font-bold text-secondary">
-                            {payingPassengers * currentPrice} ر.س
-                          </span>
+                        <div className="bg-primary/5 p-4 rounded-lg mt-6">
+                          <div className="flex justify-between items-center">
+                            <span className="text-lg font-bold">المبلغ الإجمالي المتوقع:</span>
+                            <span className="text-3xl font-bold text-secondary">
+                              {totalPrice} ر.س
+                            </span>
+                          </div>
+                          <div className="text-sm text-muted-foreground mt-2 space-y-1">
+                            <div className="flex justify-between">
+                              <span>({payingPassengers} راكب × {perPersonPrice} ر.س)</span>
+                              <span>{payingPassengers * perPersonPrice} ر.س</span>
+                            </div>
+                            {privateRoomFlatFee > 0 && (
+                              <div className="flex justify-between">
+                                <span>رسوم الغرفة الخاصة</span>
+                                <span>+{privateRoomFlatFee} ر.س</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
 

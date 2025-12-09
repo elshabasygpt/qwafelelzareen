@@ -13,8 +13,10 @@ type Trip = {
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
   showPrice: boolean;
+  privateSingleRoomPrice: string | null;
   privateDoubleRoomPrice: string | null;
   privateTripleRoomPrice: string | null;
+  madinahVisitPrice: string | null;
 };
 
 type TripFeature = {
@@ -42,9 +44,12 @@ type Booking = {
   passengersCount: number;
   adultsCount: number;
   childrenCount: number;
+  infantsCount: number;
   childrenAges: string | null;
+  additionalPassengers: string | null;
   departureCity: string | null;
-  roomType: 'shared' | 'private';
+  roomType: string;
+  madinahVisit: boolean;
   status: 'pending' | 'confirmed' | 'cancelled';
   createdAt: string;
 };
