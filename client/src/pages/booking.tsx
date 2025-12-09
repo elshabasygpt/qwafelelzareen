@@ -34,7 +34,8 @@ const bookingSchema = z.object({
   childrenCount: z.coerce.number().min(0, "لا يمكن أن يكون عدد الأطفال سالباً").max(10, "الحد الأقصى 10 أطفال"),
   infantsCount: z.coerce.number().min(0, "لا يمكن أن يكون عدد الرضع سالباً").max(5, "الحد الأقصى 5 رضع").default(0),
   departureCity: z.string().optional(),
-  roomType: z.enum(["shared", "private"]).default("shared"),
+  roomType: z.enum(["shared", "private_single", "private_double", "private_triple"]).default("shared"),
+  madinahVisit: z.boolean().default(false),
 });
 
 type BookingFormValues = z.infer<typeof bookingSchema>;
@@ -91,11 +92,13 @@ export default function Booking() {
       childrenCount: 0,
       infantsCount: 0,
       roomType: "shared",
+      madinahVisit: false,
     }
   });
 
   const selectedCity = form.watch("departureCity");
   const selectedRoomType = form.watch("roomType");
+  const madinahVisitValue = form.watch("madinahVisit");
   const adultsCount = Number(form.watch("adultsCount")) || 1;
   const childrenCountValue = Number(form.watch("childrenCount")) || 0;
   const infantsCountValue = Number(form.watch("infantsCount")) || 0;
@@ -113,7 +116,7 @@ export default function Booking() {
     const newAges = [...childrenAges];
     if (childrenCountValue > childrenAges.length) {
       for (let i = childrenAges.length; i < childrenCountValue; i++) {
-        newAges.push(0);
+        newAges.push(2);
       }
     } else if (childrenCountValue < childrenAges.length) {
       newAges.length = childrenCountValue;
@@ -157,34 +160,51 @@ export default function Booking() {
     return trip ? parseFloat(trip.price) : 0;
   };
 
-  const getPrivateRoomPrice = () => {
+  const getPrivateRoomAdditionalPrice = (type: string) => {
     if (!trip) return 0;
-    if (trip.privateDoubleRoomPrice) return parseFloat(trip.privateDoubleRoomPrice);
-    if (trip.privateTripleRoomPrice) return parseFloat(trip.privateTripleRoomPrice);
-    return getBasePrice();
+    switch (type) {
+      case "private_single":
+        return trip.privateSingleRoomPrice ? parseFloat(trip.privateSingleRoomPrice) : 0;
+      case "private_double":
+        return trip.privateDoubleRoomPrice ? parseFloat(trip.privateDoubleRoomPrice) : 0;
+      case "private_triple":
+        return trip.privateTripleRoomPrice ? parseFloat(trip.privateTripleRoomPrice) : 0;
+      default:
+        return 0;
+    }
+  };
+
+  const getMadinahVisitPrice = () => {
+    if (!trip || !trip.madinahVisitPrice) return 0;
+    return parseFloat(trip.madinahVisitPrice);
   };
 
   const getCurrentPrice = () => {
     if (!trip) return 0;
-    
-    if (selectedRoomType === "private") {
-      return getPrivateRoomPrice();
+    let price = getBasePrice();
+    price += getPrivateRoomAdditionalPrice(selectedRoomType);
+    if (madinahVisitValue) {
+      price += getMadinahVisitPrice();
     }
-    return getBasePrice();
+    return price;
   };
 
   const currentPrice = getCurrentPrice();
   const payingPassengers = adultsCount + childrenCountValue;
   const totalPassengers = payingPassengers + infantsCountValue;
-  const hasPrivateRoomOption = trip?.privateDoubleRoomPrice || trip?.privateTripleRoomPrice;
 
   const getRoomTypeName = (type: string) => {
     switch (type) {
       case "shared": return "غرفة مشتركة";
-      case "private": return "غرفة خاصة";
+      case "private_single": return "غرفة خاصة (فردي)";
+      case "private_double": return "غرفة خاصة (ثنائي)";
+      case "private_triple": return "غرفة خاصة (ثلاثي)";
       default: return "غرفة مشتركة";
     }
   };
+
+  const hasAnyPrivateRoomOption = trip?.privateSingleRoomPrice || trip?.privateDoubleRoomPrice || trip?.privateTripleRoomPrice;
+  const hasMadinahVisitOption = trip?.madinahVisitPrice;
 
   if (tripLoading || cityOptionsLoading) {
     return (
@@ -228,6 +248,7 @@ export default function Booking() {
       additionalPassengers: additionalPassengersStr,
       departureCity: data.departureCity || trip.departureCity,
       roomType: data.roomType,
+      madinahVisit: data.madinahVisit || false,
     }, {
       onSuccess: () => {
         setConfirmedPrice(currentPrice);
@@ -278,6 +299,12 @@ export default function Booking() {
                   <span className="text-muted-foreground">نوع الغرفة:</span>
                   <span className="font-medium">{getRoomTypeName(bookingData.roomType)}</span>
                 </div>
+                {bookingData.madinahVisit && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">زيارة المدينة المنورة:</span>
+                    <span className="font-medium text-green-600">نعم</span>
+                  </div>
+                )}
               </div>
 
               <div className="bg-muted/50 p-4 rounded-lg space-y-3">
@@ -457,14 +484,42 @@ export default function Booking() {
                                   </Label>
                                 </div>
                                 
-                                {hasPrivateRoomOption && (
+                                {trip?.privateSingleRoomPrice && (
                                   <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
-                                    <RadioGroupItem value="private" id="private" data-testid="radio-private-room" />
-                                    <Label htmlFor="private" className="flex-1 cursor-pointer">
+                                    <RadioGroupItem value="private_single" id="private_single" data-testid="radio-private-single" />
+                                    <Label htmlFor="private_single" className="flex-1 cursor-pointer">
                                       <div className="flex justify-between items-center">
-                                        <span className="font-medium">غرفة خاصة</span>
+                                        <span className="font-medium">غرفة خاصة (فردي)</span>
                                         {trip.showPrice && (
-                                          <span className="text-secondary font-bold">{getPrivateRoomPrice()} ر.س</span>
+                                          <span className="text-secondary font-bold">+{parseFloat(trip.privateSingleRoomPrice)} ر.س</span>
+                                        )}
+                                      </div>
+                                    </Label>
+                                  </div>
+                                )}
+
+                                {trip?.privateDoubleRoomPrice && (
+                                  <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
+                                    <RadioGroupItem value="private_double" id="private_double" data-testid="radio-private-double" />
+                                    <Label htmlFor="private_double" className="flex-1 cursor-pointer">
+                                      <div className="flex justify-between items-center">
+                                        <span className="font-medium">غرفة خاصة (ثنائي)</span>
+                                        {trip.showPrice && (
+                                          <span className="text-secondary font-bold">+{parseFloat(trip.privateDoubleRoomPrice)} ر.س</span>
+                                        )}
+                                      </div>
+                                    </Label>
+                                  </div>
+                                )}
+
+                                {trip?.privateTripleRoomPrice && (
+                                  <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
+                                    <RadioGroupItem value="private_triple" id="private_triple" data-testid="radio-private-triple" />
+                                    <Label htmlFor="private_triple" className="flex-1 cursor-pointer">
+                                      <div className="flex justify-between items-center">
+                                        <span className="font-medium">غرفة خاصة (ثلاثي)</span>
+                                        {trip.showPrice && (
+                                          <span className="text-secondary font-bold">+{parseFloat(trip.privateTripleRoomPrice)} ر.س</span>
                                         )}
                                       </div>
                                     </Label>
@@ -476,6 +531,34 @@ export default function Booking() {
                           </FormItem>
                         )}
                       />
+
+                      {/* Madinah Visit Option */}
+                      {hasMadinahVisitOption && (
+                        <FormField
+                          control={form.control}
+                          name="madinahVisit"
+                          render={({ field }) => (
+                            <FormItem className="flex items-center justify-between bg-muted/50 p-4 rounded-lg">
+                              <div className="flex items-center gap-3">
+                                <input
+                                  type="checkbox"
+                                  id="madinahVisit"
+                                  checked={field.value}
+                                  onChange={field.onChange}
+                                  className="w-5 h-5 accent-primary"
+                                  data-testid="checkbox-madinah-visit"
+                                />
+                                <Label htmlFor="madinahVisit" className="font-medium cursor-pointer">
+                                  زيارة المدينة المنورة
+                                </Label>
+                              </div>
+                              {trip.showPrice && (
+                                <span className="text-secondary font-bold">+{getMadinahVisitPrice()} ر.س</span>
+                              )}
+                            </FormItem>
+                          )}
+                        />
+                      )}
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <FormField
@@ -611,9 +694,9 @@ export default function Booking() {
                                       <SelectValue placeholder="العمر" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                      {Array.from({ length: 12 }).map((_, age) => (
+                                      {Array.from({ length: 11 }, (_, i) => i + 2).map((age) => (
                                         <SelectItem key={age} value={age.toString()}>
-                                          {age === 0 ? 'أقل من سنة' : `${age} سنة`}
+                                          {`${age} سنة`}
                                         </SelectItem>
                                       ))}
                                     </SelectContent>

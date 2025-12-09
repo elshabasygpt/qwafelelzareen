@@ -30,8 +30,10 @@ type Trip = {
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
   showPrice: boolean;
+  privateSingleRoomPrice: string | null;
   privateDoubleRoomPrice: string | null;
   privateTripleRoomPrice: string | null;
+  madinahVisitPrice: string | null;
 };
 
 type TripFeature = {
@@ -166,8 +168,10 @@ export default function AdminDashboard() {
     daysCount: "3",
     gatheringLocationUrl: "",
     hotelLocationUrl: "",
+    privateSingleRoomPrice: "",
     privateDoubleRoomPrice: "",
     privateTripleRoomPrice: "",
+    madinahVisitPrice: "",
   });
   const [newTripFeatures, setNewTripFeatures] = useState<{ name: string; icon: string }[]>([]);
   const [newFeatureName, setNewFeatureName] = useState("");
@@ -552,7 +556,7 @@ export default function AdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['trips'] });
       toast({ title: "تمت إضافة الرحلة بنجاح" });
-      setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", secondaryImage: "", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "", privateDoubleRoomPrice: "", privateTripleRoomPrice: "" });
+      setTripForm({ title: "", departureDate: "", returnDate: "", departureCity: "", hotelName: "", price: "", capacity: "", image: "/placeholder-trip.jpg", secondaryImage: "", daysCount: "3", gatheringLocationUrl: "", hotelLocationUrl: "", privateSingleRoomPrice: "", privateDoubleRoomPrice: "", privateTripleRoomPrice: "", madinahVisitPrice: "" });
       setNewTripFeatures([]);
       setNewTripCities([]);
       setShowPriceForm(true);
@@ -1099,8 +1103,10 @@ export default function AdminDashboard() {
       gatheringLocationUrl: tripForm.gatheringLocationUrl || undefined,
       hotelLocationUrl: tripForm.hotelLocationUrl || undefined,
       showPrice: showPriceForm,
+      privateSingleRoomPrice: tripForm.privateSingleRoomPrice || undefined,
       privateDoubleRoomPrice: tripForm.privateDoubleRoomPrice || undefined,
       privateTripleRoomPrice: tripForm.privateTripleRoomPrice || undefined,
+      madinahVisitPrice: tripForm.madinahVisitPrice || undefined,
     });
   };
 
@@ -1122,8 +1128,10 @@ export default function AdminDashboard() {
         gatheringLocationUrl: editingTrip.gatheringLocationUrl,
         hotelLocationUrl: editingTrip.hotelLocationUrl,
         showPrice: editingTrip.showPrice,
+        privateSingleRoomPrice: editingTrip.privateSingleRoomPrice,
         privateDoubleRoomPrice: editingTrip.privateDoubleRoomPrice,
         privateTripleRoomPrice: editingTrip.privateTripleRoomPrice,
+        madinahVisitPrice: editingTrip.madinahVisitPrice,
       },
     });
   };
@@ -1780,11 +1788,21 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="space-y-4 border-t pt-4">
-                  <Label className="text-lg font-bold">أسعار الغرف الخاصة</Label>
-                  <p className="text-sm text-muted-foreground">حدد سعر الغرفة الخاصة الثنائية والثلاثية (اختياري - السعر الأساسي للغرفة المشتركة)</p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Label className="text-lg font-bold">أسعار الغرف الخاصة (إضافي)</Label>
+                  <p className="text-sm text-muted-foreground">حدد السعر الإضافي للغرف الخاصة (يضاف للسعر الأساسي)</p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <Label>سعر الغرفة الثنائية الخاصة (ر.س)</Label>
+                      <Label>غرفة فردية خاصة (ر.س)</Label>
+                      <Input 
+                        type="number"
+                        placeholder="مثال: 1000" 
+                        value={tripForm.privateSingleRoomPrice}
+                        onChange={(e) => setTripForm({ ...tripForm, privateSingleRoomPrice: e.target.value })}
+                        data-testid="input-trip-single-room-price"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>غرفة ثنائية خاصة (ر.س)</Label>
                       <Input 
                         type="number"
                         placeholder="مثال: 800" 
@@ -1794,7 +1812,7 @@ export default function AdminDashboard() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>سعر الغرفة الثلاثية الخاصة (ر.س)</Label>
+                      <Label>غرفة ثلاثية خاصة (ر.س)</Label>
                       <Input 
                         type="number"
                         placeholder="مثال: 700" 
@@ -1803,6 +1821,22 @@ export default function AdminDashboard() {
                         data-testid="input-trip-triple-room-price"
                       />
                     </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 border-t pt-4">
+                  <Label className="text-lg font-bold">زيارة المدينة المنورة</Label>
+                  <p className="text-sm text-muted-foreground">حدد السعر الإضافي لخيار زيارة المدينة المنورة (اختياري)</p>
+                  <div className="space-y-2">
+                    <Label>رسوم زيارة المدينة (ر.س)</Label>
+                    <Input 
+                      type="number"
+                      placeholder="مثال: 300" 
+                      value={tripForm.madinahVisitPrice}
+                      onChange={(e) => setTripForm({ ...tripForm, madinahVisitPrice: e.target.value })}
+                      data-testid="input-trip-madinah-visit-price"
+                      className="max-w-sm"
+                    />
                   </div>
                 </div>
 
@@ -1997,7 +2031,7 @@ export default function AdminDashboard() {
                                 variant="outline" 
                                 size="sm" 
                                 className="gap-1"
-                                onClick={() => setEditingTrip(trip)}
+                                onClick={() => setEditingTrip({ ...trip, privateSingleRoomPrice: (trip as any).privateSingleRoomPrice || null, madinahVisitPrice: (trip as any).madinahVisitPrice || null })}
                                 data-testid={`button-edit-trip-${trip.id}`}
                               >
                                 <Pencil className="w-4 h-4" />
@@ -2144,10 +2178,20 @@ export default function AdminDashboard() {
                                     />
                                   </div>
                                   <div className="space-y-4 border-t pt-4">
-                                    <Label className="text-lg font-bold">أسعار الغرف الخاصة</Label>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <Label className="text-lg font-bold">أسعار الغرف الخاصة (إضافي)</Label>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                       <div className="space-y-2">
-                                        <Label>سعر الغرفة الثنائية الخاصة (ر.س)</Label>
+                                        <Label>غرفة فردية خاصة (ر.س)</Label>
+                                        <Input 
+                                          type="number"
+                                          placeholder="مثال: 1000" 
+                                          value={editingTrip.privateSingleRoomPrice || ""}
+                                          onChange={(e) => setEditingTrip({ ...editingTrip, privateSingleRoomPrice: e.target.value || null })}
+                                          data-testid="input-edit-single-room-price"
+                                        />
+                                      </div>
+                                      <div className="space-y-2">
+                                        <Label>غرفة ثنائية خاصة (ر.س)</Label>
                                         <Input 
                                           type="number"
                                           placeholder="مثال: 800" 
@@ -2157,7 +2201,7 @@ export default function AdminDashboard() {
                                         />
                                       </div>
                                       <div className="space-y-2">
-                                        <Label>سعر الغرفة الثلاثية الخاصة (ر.س)</Label>
+                                        <Label>غرفة ثلاثية خاصة (ر.س)</Label>
                                         <Input 
                                           type="number"
                                           placeholder="مثال: 700" 
@@ -2166,6 +2210,20 @@ export default function AdminDashboard() {
                                           data-testid="input-edit-triple-room-price"
                                         />
                                       </div>
+                                    </div>
+                                  </div>
+                                  <div className="space-y-4 border-t pt-4">
+                                    <Label className="text-lg font-bold">زيارة المدينة المنورة</Label>
+                                    <div className="space-y-2">
+                                      <Label>رسوم زيارة المدينة (ر.س)</Label>
+                                      <Input 
+                                        type="number"
+                                        placeholder="مثال: 300" 
+                                        value={editingTrip.madinahVisitPrice || ""}
+                                        onChange={(e) => setEditingTrip({ ...editingTrip, madinahVisitPrice: e.target.value || null })}
+                                        data-testid="input-edit-madinah-visit-price"
+                                        className="max-w-sm"
+                                      />
                                     </div>
                                   </div>
                                 </div>
@@ -2200,7 +2258,7 @@ export default function AdminDashboard() {
                             variant="secondary" 
                             size="sm" 
                             className="gap-1"
-                            onClick={() => setManagingFeaturesTrip(trip)}
+                            onClick={() => setManagingFeaturesTrip({ ...trip, privateSingleRoomPrice: (trip as any).privateSingleRoomPrice || null, madinahVisitPrice: (trip as any).madinahVisitPrice || null })}
                             data-testid={`button-features-trip-${trip.id}`}
                           >
                             <Star className="w-4 h-4" />
@@ -2210,7 +2268,7 @@ export default function AdminDashboard() {
                             variant="secondary" 
                             size="sm" 
                             className="gap-1"
-                            onClick={() => setManagingCitiesTrip(trip)}
+                            onClick={() => setManagingCitiesTrip({ ...trip, privateSingleRoomPrice: (trip as any).privateSingleRoomPrice || null, madinahVisitPrice: (trip as any).madinahVisitPrice || null })}
                             data-testid={`button-cities-trip-${trip.id}`}
                           >
                             <MapPin className="w-4 h-4" />

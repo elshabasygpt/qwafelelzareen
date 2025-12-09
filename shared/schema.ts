@@ -24,8 +24,10 @@ export const trips = pgTable("trips", {
   gatheringLocationUrl: text("gathering_location_url"),
   hotelLocationUrl: text("hotel_location_url"),
   showPrice: boolean("show_price").notNull().default(true),
+  privateSingleRoomPrice: decimal("private_single_room_price", { precision: 10, scale: 2 }),
   privateDoubleRoomPrice: decimal("private_double_room_price", { precision: 10, scale: 2 }),
   privateTripleRoomPrice: decimal("private_triple_room_price", { precision: 10, scale: 2 }),
+  madinahVisitPrice: decimal("madinah_visit_price", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -59,6 +61,7 @@ export const bookings = pgTable("bookings", {
   additionalPassengers: text("additional_passengers"),
   departureCity: text("departure_city"),
   roomType: text("room_type").notNull().default('shared'),
+  madinahVisit: boolean("madinah_visit").notNull().default(false),
   status: text("status").notNull().default('pending'),
   createdAt: timestamp("created_at").defaultNow(),
 });
