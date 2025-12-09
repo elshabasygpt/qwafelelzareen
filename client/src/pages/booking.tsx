@@ -27,11 +27,12 @@ type TripCityOption = {
 
 const bookingSchema = z.object({
   fullName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
-  nationalId: z.string().length(10, "رقم الهوية يجب أن يكون 10 أرقام"),
+  nationalId: z.string().min(6, "رقم الهوية/الباسبور يجب أن يكون 6 أحرف على الأقل").max(15, "رقم الهوية/الباسبور يجب أن لا يتجاوز 15 حرف"),
   nationality: z.string().min(2, "يرجى تحديد الجنسية"),
   phone: z.string().regex(/^05\d{8}$/, "رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام"),
   adultsCount: z.coerce.number().min(1, "يجب وجود شخص بالغ واحد على الأقل").max(10, "الحد الأقصى 10 أشخاص"),
   childrenCount: z.coerce.number().min(0, "لا يمكن أن يكون عدد الأطفال سالباً").max(10, "الحد الأقصى 10 أطفال"),
+  infantsCount: z.coerce.number().min(0, "لا يمكن أن يكون عدد الرضع سالباً").max(5, "الحد الأقصى 5 رضع").default(0),
   departureCity: z.string().optional(),
   roomType: z.enum(["shared", "private"]).default("shared"),
 });
@@ -88,6 +89,7 @@ export default function Booking() {
     defaultValues: {
       adultsCount: 1,
       childrenCount: 0,
+      infantsCount: 0,
       roomType: "shared",
     }
   });
@@ -96,6 +98,7 @@ export default function Booking() {
   const selectedRoomType = form.watch("roomType");
   const adultsCount = Number(form.watch("adultsCount")) || 1;
   const childrenCountValue = Number(form.watch("childrenCount")) || 0;
+  const infantsCountValue = Number(form.watch("infantsCount")) || 0;
   
   useEffect(() => {
     if (selectedCity && cityOptions.length > 0) {
@@ -171,7 +174,8 @@ export default function Booking() {
   };
 
   const currentPrice = getCurrentPrice();
-  const totalPassengers = adultsCount + childrenCountValue;
+  const payingPassengers = adultsCount + childrenCountValue;
+  const totalPassengers = payingPassengers + infantsCountValue;
   const hasPrivateRoomOption = trip?.privateDoubleRoomPrice || trip?.privateTripleRoomPrice;
 
   const getRoomTypeName = (type: string) => {
@@ -216,9 +220,10 @@ export default function Booking() {
       nationalId: data.nationalId,
       nationality: data.nationality,
       phone: data.phone,
-      passengersCount: data.adultsCount + data.childrenCount,
+      passengersCount: data.adultsCount + data.childrenCount + (data.infantsCount || 0),
       adultsCount: data.adultsCount,
       childrenCount: data.childrenCount,
+      infantsCount: data.infantsCount || 0,
       childrenAges: childrenAgesStr,
       additionalPassengers: additionalPassengersStr,
       departureCity: data.departureCity || trip.departureCity,
@@ -234,7 +239,8 @@ export default function Booking() {
   };
 
   if (isSuccess && bookingData) {
-    const totalPax = bookingData.adultsCount + bookingData.childrenCount;
+    const payingPax = bookingData.adultsCount + bookingData.childrenCount;
+    const totalPax = payingPax + (bookingData.infantsCount || 0);
 
     return (
       <Layout>
@@ -291,16 +297,22 @@ export default function Booking() {
                 {bookingData.childrenCount > 0 && (
                   <>
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">عدد الصغار:</span>
+                      <span className="text-muted-foreground">عدد الأطفال:</span>
                       <span className="font-medium">{bookingData.childrenCount}</span>
                     </div>
                     {childrenAges.length > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">أعمار الصغار:</span>
+                        <span className="text-muted-foreground">أعمار الأطفال:</span>
                         <span className="font-medium">{childrenAges.join('، ')} سنة</span>
                       </div>
                     )}
                   </>
+                )}
+                {bookingData.infantsCount && bookingData.infantsCount > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">عدد الرضع (مجاناً):</span>
+                    <span className="font-medium">{bookingData.infantsCount}</span>
+                  </div>
                 )}
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">إجمالي الركاب:</span>
@@ -311,7 +323,7 @@ export default function Booking() {
               {trip.showPrice && (
                 <div className="flex justify-between items-center pt-4 border-t">
                   <span className="text-lg font-bold">الإجمالي:</span>
-                  <span className="text-2xl font-bold text-secondary">{confirmedPrice * totalPax} ر.س</span>
+                  <span className="text-2xl font-bold text-secondary">{confirmedPrice * payingPax} ر.س</span>
                 </div>
               )}
 
@@ -366,7 +378,7 @@ export default function Booking() {
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground">
                       <Users className="w-4 h-4 text-secondary" />
-                      <span>{adultsCount} كبار{childrenCountValue > 0 ? ` + ${childrenCountValue} صغار` : ''}</span>
+                      <span>{adultsCount} كبار{childrenCountValue > 0 ? ` + ${childrenCountValue} أطفال` : ''}{infantsCountValue > 0 ? ` + ${infantsCountValue} رضع` : ''}</span>
                     </div>
                   </div>
                   
@@ -485,9 +497,9 @@ export default function Booking() {
                           name="nationalId"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>رقم الهوية / الإقامة</FormLabel>
+                              <FormLabel>رقم الهوية / الإقامة / الباسبور</FormLabel>
                               <FormControl>
-                                <Input placeholder="10xxxxxxxxx" {...field} data-testid="input-national-id" />
+                                <Input placeholder="رقم الهوية أو الباسبور" {...field} data-testid="input-national-id" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -555,10 +567,27 @@ export default function Booking() {
                               <FormItem>
                                 <FormLabel className="flex items-center gap-2">
                                   <Baby className="w-4 h-4" />
-                                  عدد الصغار (أقل من 12 سنة)
+                                  عدد الأطفال (2-12 سنة)
                                 </FormLabel>
                                 <FormControl>
                                   <Input type="number" min="0" max="10" {...field} data-testid="input-children-count" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="infantsCount"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="flex items-center gap-2">
+                                  <Baby className="w-4 h-4" />
+                                  عدد الرضع (أقل من سنتين) - مجاناً
+                                </FormLabel>
+                                <FormControl>
+                                  <Input type="number" min="0" max="5" {...field} data-testid="input-infants-count" />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -613,7 +642,7 @@ export default function Booking() {
                                     />
                                   </div>
                                   <div className="space-y-1">
-                                    <Label className="text-xs text-muted-foreground">رقم الهوية / الإقامة</Label>
+                                    <Label className="text-xs text-muted-foreground">رقم الهوية / الإقامة / الباسبور</Label>
                                     <Input
                                       placeholder="10xxxxxxxxx"
                                       value={passenger.nationalId}
@@ -650,7 +679,7 @@ export default function Booking() {
                         <div className="bg-primary/5 p-4 rounded-lg flex justify-between items-center mt-6">
                           <span className="text-lg font-bold">المبلغ الإجمالي المتوقع:</span>
                           <span className="text-3xl font-bold text-secondary">
-                            {totalPassengers * currentPrice} ر.س
+                            {payingPassengers * currentPrice} ر.س
                           </span>
                         </div>
                       )}
