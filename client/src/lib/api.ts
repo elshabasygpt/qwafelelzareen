@@ -323,10 +323,12 @@ export const api = {
       passengersCount: number;
       adultsCount: number;
       childrenCount: number;
+      infantsCount?: number;
       childrenAges?: string;
       additionalPassengers?: string;
       departureCity?: string;
       roomType?: string;
+      madinahVisit?: boolean;
     }) => {
       const res = await fetch('/api/bookings', {
         method: 'POST',

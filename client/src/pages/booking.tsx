@@ -9,8 +9,8 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, Hotel, CheckCircle2, Loader2, Navigation, Bed, Users, Baby } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Calendar, Hotel, CheckCircle2, Loader2, Navigation, Bed, Users, Baby, Printer, User } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 import { Separator } from "@/components/ui/separator";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -52,6 +52,7 @@ export default function Booking() {
   const [selectedCityOption, setSelectedCityOption] = useState<TripCityOption | null>(null);
   const [childrenAges, setChildrenAges] = useState<number[]>([]);
   const [additionalPassengers, setAdditionalPassengers] = useState<{ name: string; nationalId: string; nationality: string; phone: string }[]>([]);
+  const invoiceRef = useRef<HTMLDivElement>(null);
 
   const { data: trip, isLoading: tripLoading } = useQuery({
     queryKey: ['trip', tripId],
@@ -261,6 +262,50 @@ export default function Booking() {
     });
   };
 
+  const handlePrint = () => {
+    if (invoiceRef.current) {
+      const printContent = invoiceRef.current.innerHTML;
+      const printWindow = window.open('', '_blank');
+      if (printWindow) {
+        printWindow.document.write(`
+          <!DOCTYPE html>
+          <html dir="rtl" lang="ar">
+          <head>
+            <meta charset="UTF-8">
+            <title>فاتورة الحجز</title>
+            <style>
+              @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+              body { font-family: 'Cairo', sans-serif; padding: 20px; direction: rtl; }
+              .invoice-container { max-width: 600px; margin: 0 auto; border: 2px solid #1E3A8A; border-radius: 12px; padding: 24px; }
+              .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #D4AF37; padding-bottom: 16px; }
+              .header h1 { color: #1E3A8A; font-size: 24px; margin-bottom: 8px; }
+              .header p { color: #666; }
+              .section { background: #f5f5f5; padding: 16px; border-radius: 8px; margin-bottom: 16px; }
+              .section h4 { color: #1E3A8A; font-weight: bold; margin-bottom: 12px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+              .row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
+              .row .label { color: #666; }
+              .row .value { font-weight: 600; }
+              .passenger-card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px; margin-bottom: 8px; }
+              .passenger-card .name { font-weight: bold; color: #1E3A8A; }
+              .total { display: flex; justify-content: space-between; padding-top: 16px; border-top: 2px solid #D4AF37; margin-top: 16px; }
+              .total .label { font-size: 18px; font-weight: bold; }
+              .total .value { font-size: 24px; font-weight: bold; color: #D4AF37; }
+              @media print { body { padding: 0; } }
+            </style>
+          </head>
+          <body>
+            <div class="invoice-container">
+              ${printContent}
+            </div>
+          </body>
+          </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+      }
+    }
+  };
+
   if (isSuccess && bookingData) {
     const payingPax = bookingData.adultsCount + bookingData.childrenCount;
     const totalPax = payingPax + (bookingData.infantsCount || 0);
@@ -268,7 +313,7 @@ export default function Booking() {
     return (
       <Layout>
         <div className="min-h-screen bg-muted/30 py-12 flex items-center justify-center">
-          <Card className="w-full max-w-lg border-none shadow-xl">
+          <Card className="w-full max-w-2xl border-none shadow-xl">
             <CardHeader className="text-center">
               <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-10 h-10" />
@@ -277,86 +322,150 @@ export default function Booking() {
               <CardDescription>شكراً لك، تم استلام طلب حجزك بنجاح</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="bg-muted/50 p-4 rounded-lg space-y-3">
-                <h4 className="font-bold text-primary mb-2 border-b pb-2">تفاصيل الرحلة</h4>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">الرحلة:</span>
-                  <span className="font-medium">{trip.title}</span>
+              <div ref={invoiceRef}>
+                <div className="header" style={{ display: 'none' }}>
+                  <h1>قوافل الزائرين</h1>
+                  <p>فاتورة حجز رحلة عمرة</p>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">التاريخ:</span>
-                  <span className="font-medium">{trip.departureDate} - {trip.returnDate}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">الفندق:</span>
-                  <span className="font-medium">{trip.hotelName}</span>
-                </div>
-                {bookingData.departureCity && (
+                
+                <div className="bg-muted/50 p-4 rounded-lg space-y-3">
+                  <h4 className="font-bold text-primary mb-2 border-b pb-2">تفاصيل الرحلة</h4>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">مدينة الانطلاق:</span>
-                    <span className="font-medium">{bookingData.departureCity}</span>
+                    <span className="text-muted-foreground">الرحلة:</span>
+                    <span className="font-medium">{trip.title}</span>
                   </div>
-                )}
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">نوع الغرفة:</span>
-                  <span className="font-medium">{getRoomTypeName(bookingData.roomType)}</span>
-                </div>
-                {bookingData.madinahVisit && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">زيارة المدينة المنورة:</span>
-                    <span className="font-medium text-green-600">نعم</span>
+                    <span className="text-muted-foreground">التاريخ:</span>
+                    <span className="font-medium">{trip.departureDate} - {trip.returnDate}</span>
                   </div>
-                )}
-              </div>
-
-              <div className="bg-muted/50 p-4 rounded-lg space-y-3">
-                <h4 className="font-bold text-primary mb-2 border-b pb-2">معلومات الحاجز</h4>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">الاسم:</span>
-                  <span className="font-medium">{bookingData.fullName}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">رقم الجوال:</span>
-                  <span className="font-medium">{bookingData.phone}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">عدد الكبار:</span>
-                  <span className="font-medium">{bookingData.adultsCount}</span>
-                </div>
-                {bookingData.childrenCount > 0 && (
-                  <>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">الفندق:</span>
+                    <span className="font-medium">{trip.hotelName}</span>
+                  </div>
+                  {bookingData.departureCity && (
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">عدد الأطفال:</span>
-                      <span className="font-medium">{bookingData.childrenCount}</span>
+                      <span className="text-muted-foreground">مدينة الانطلاق:</span>
+                      <span className="font-medium">{bookingData.departureCity}</span>
                     </div>
-                    {childrenAges.length > 0 && (
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">أعمار الأطفال:</span>
-                        <span className="font-medium">{childrenAges.join('، ')} سنة</span>
+                  )}
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">نوع الغرفة:</span>
+                    <span className="font-medium">{getRoomTypeName(bookingData.roomType)}</span>
+                  </div>
+                  {bookingData.madinahVisit && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">زيارة المدينة المنورة:</span>
+                      <span className="font-medium text-green-600">نعم</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-muted/50 p-4 rounded-lg space-y-3 mt-4">
+                  <h4 className="font-bold text-primary mb-2 border-b pb-2 flex items-center gap-2">
+                    <Users className="w-4 h-4" />
+                    قائمة الركاب ({totalPax} راكب)
+                  </h4>
+                  
+                  <div className="space-y-3">
+                    <div className="bg-white border border-primary/20 p-3 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <User className="w-4 h-4 text-primary" />
+                        <span className="font-bold text-primary">الحاجز الرئيسي</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">الاسم: </span>
+                          <span className="font-medium">{bookingData.fullName}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">رقم الهوية: </span>
+                          <span className="font-medium">{bookingData.nationalId}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">الجنسية: </span>
+                          <span className="font-medium">{bookingData.nationality}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">الجوال: </span>
+                          <span className="font-medium">{bookingData.phone}</span>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {additionalPassengers.filter(p => p.name.trim()).map((passenger, index) => (
+                      <div key={index} className="bg-white border border-muted p-3 rounded-lg">
+                        <div className="flex items-center gap-2 mb-2">
+                          <User className="w-4 h-4 text-muted-foreground" />
+                          <span className="font-medium">راكب {index + 2}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-sm">
+                          <div>
+                            <span className="text-muted-foreground">الاسم: </span>
+                            <span className="font-medium">{passenger.name}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">رقم الهوية: </span>
+                            <span className="font-medium">{passenger.nationalId}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">الجنسية: </span>
+                            <span className="font-medium">{passenger.nationality}</span>
+                          </div>
+                          {passenger.phone && (
+                            <div>
+                              <span className="text-muted-foreground">الجوال: </span>
+                              <span className="font-medium">{passenger.phone}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    
+                    {bookingData.childrenCount > 0 && (
+                      <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Users className="w-4 h-4 text-blue-600" />
+                          <span className="font-medium text-blue-700">الأطفال ({bookingData.childrenCount})</span>
+                        </div>
+                        {childrenAges.length > 0 && (
+                          <div className="text-sm text-blue-600">
+                            أعمار الأطفال: {childrenAges.join('، ')} سنة
+                          </div>
+                        )}
                       </div>
                     )}
-                  </>
-                )}
-                {bookingData.infantsCount && bookingData.infantsCount > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">عدد الرضع (مجاناً):</span>
-                    <span className="font-medium">{bookingData.infantsCount}</span>
+                    
+                    {bookingData.infantsCount && bookingData.infantsCount > 0 && (
+                      <div className="bg-purple-50 border border-purple-200 p-3 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <Baby className="w-4 h-4 text-purple-600" />
+                          <span className="font-medium text-purple-700">الرضع ({bookingData.infantsCount}) - مجاناً</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {trip.showPrice && (
+                  <div className="flex justify-between items-center pt-4 border-t mt-4">
+                    <span className="text-lg font-bold">الإجمالي:</span>
+                    <span className="text-2xl font-bold text-secondary">{confirmedPrice} ر.س</span>
                   </div>
                 )}
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">إجمالي الركاب:</span>
-                  <span className="font-medium">{totalPax}</span>
-                </div>
               </div>
 
-              {trip.showPrice && (
-                <div className="flex justify-between items-center pt-4 border-t">
-                  <span className="text-lg font-bold">الإجمالي:</span>
-                  <span className="text-2xl font-bold text-secondary">{confirmedPrice} ر.س</span>
-                </div>
-              )}
-
-              <Button className="w-full" onClick={() => setLocation("/")}>العودة للرئيسية</Button>
+              <div className="flex gap-3 pt-4">
+                <Button 
+                  variant="outline" 
+                  className="flex-1 gap-2" 
+                  onClick={handlePrint}
+                  data-testid="button-print-invoice"
+                >
+                  <Printer className="w-4 h-4" />
+                  طباعة الفاتورة
+                </Button>
+                <Button className="flex-1" onClick={() => setLocation("/")}>العودة للرئيسية</Button>
+              </div>
             </CardContent>
           </Card>
         </div>

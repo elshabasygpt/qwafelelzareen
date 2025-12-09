@@ -181,6 +181,7 @@ export default function AdminDashboard() {
   const [uploadingEditSecondaryImage, setUploadingEditSecondaryImage] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<{ type: string; id: number } | null>(null);
+  const [viewingBooking, setViewingBooking] = useState<any>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingEditImage, setUploadingEditImage] = useState(false);
   const [managingFeaturesTrip, setManagingFeaturesTrip] = useState<Trip | null>(null);
@@ -2377,14 +2378,24 @@ export default function AdminDashboard() {
                             </Select>
                           </TableCell>
                           <TableCell>
-                            <Button 
-                              variant="destructive" 
-                              size="sm"
-                              onClick={() => setDeleteConfirmId({ type: 'booking', id: booking.id })}
-                              data-testid={`button-delete-booking-${booking.id}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            <div className="flex gap-2">
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => setViewingBooking(booking)}
+                                data-testid={`button-view-booking-${booking.id}`}
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                              <Button 
+                                variant="destructive" 
+                                size="sm"
+                                onClick={() => setDeleteConfirmId({ type: 'booking', id: booking.id })}
+                                data-testid={`button-delete-booking-${booking.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -2394,6 +2405,94 @@ export default function AdminDashboard() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Booking Details Dialog */}
+            <Dialog open={!!viewingBooking} onOpenChange={(open) => !open && setViewingBooking(null)}>
+              <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <Users className="w-5 h-5" />
+                    تفاصيل الحجز #{viewingBooking?.id}
+                  </DialogTitle>
+                </DialogHeader>
+                {viewingBooking && (
+                  <div className="space-y-4">
+                    <div className="bg-muted/50 p-4 rounded-lg space-y-2">
+                      <h4 className="font-bold border-b pb-2">معلومات الرحلة</h4>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div><span className="text-muted-foreground">الرحلة: </span>{getTripName(viewingBooking.tripId)}</div>
+                        <div><span className="text-muted-foreground">مدينة الانطلاق: </span>{viewingBooking.departureCity || '-'}</div>
+                        <div><span className="text-muted-foreground">نوع الغرفة: </span>
+                          {viewingBooking.roomType === 'shared' ? 'مشتركة' : 
+                           viewingBooking.roomType === 'private_single' ? 'فردية خاصة' :
+                           viewingBooking.roomType === 'private_double' ? 'ثنائية خاصة' : 
+                           viewingBooking.roomType === 'private_triple' ? 'ثلاثية خاصة' : 'مشتركة'}
+                        </div>
+                        <div><span className="text-muted-foreground">زيارة المدينة: </span>{viewingBooking.madinahVisit ? 'نعم' : 'لا'}</div>
+                      </div>
+                    </div>
+
+                    <div className="bg-muted/50 p-4 rounded-lg space-y-3">
+                      <h4 className="font-bold border-b pb-2">قائمة الركاب ({viewingBooking.passengersCount} راكب)</h4>
+                      
+                      <div className="bg-white border border-primary/20 p-3 rounded-lg">
+                        <div className="font-bold text-primary mb-2">الحاجز الرئيسي</div>
+                        <div className="grid grid-cols-2 gap-2 text-sm">
+                          <div><span className="text-muted-foreground">الاسم: </span>{viewingBooking.customerName}</div>
+                          <div><span className="text-muted-foreground">رقم الهوية: </span>{viewingBooking.nationalId}</div>
+                          <div><span className="text-muted-foreground">الجنسية: </span>{viewingBooking.nationality || '-'}</div>
+                          <div><span className="text-muted-foreground">الجوال: </span>{viewingBooking.phone}</div>
+                        </div>
+                      </div>
+
+                      {viewingBooking.additionalPassengers && (() => {
+                        try {
+                          const passengers = JSON.parse(viewingBooking.additionalPassengers);
+                          return passengers.filter((p: any) => p.name?.trim()).map((p: any, i: number) => (
+                            <div key={i} className="bg-white border p-3 rounded-lg">
+                              <div className="font-medium mb-2">راكب {i + 2}</div>
+                              <div className="grid grid-cols-2 gap-2 text-sm">
+                                <div><span className="text-muted-foreground">الاسم: </span>{p.name}</div>
+                                <div><span className="text-muted-foreground">رقم الهوية: </span>{p.nationalId}</div>
+                                <div><span className="text-muted-foreground">الجنسية: </span>{p.nationality || '-'}</div>
+                                {p.phone && <div><span className="text-muted-foreground">الجوال: </span>{p.phone}</div>}
+                              </div>
+                            </div>
+                          ));
+                        } catch { return null; }
+                      })()}
+
+                      {viewingBooking.childrenCount > 0 && (
+                        <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
+                          <div className="font-medium text-blue-700">الأطفال ({viewingBooking.childrenCount})</div>
+                          {viewingBooking.childrenAges && (
+                            <div className="text-sm text-blue-600">أعمار: {viewingBooking.childrenAges.split(',').join('، ')} سنة</div>
+                          )}
+                        </div>
+                      )}
+
+                      {viewingBooking.infantsCount > 0 && (
+                        <div className="bg-purple-50 border border-purple-200 p-3 rounded-lg">
+                          <div className="font-medium text-purple-700">الرضع ({viewingBooking.infantsCount}) - مجاناً</div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-between items-center pt-2 border-t">
+                      <span>تاريخ الحجز: {new Date(viewingBooking.createdAt).toLocaleDateString('ar-SA')}</span>
+                      <Badge variant={viewingBooking.status === 'confirmed' ? 'default' : viewingBooking.status === 'cancelled' ? 'destructive' : 'secondary'}>
+                        {viewingBooking.status === 'confirmed' ? 'مؤكد' : viewingBooking.status === 'cancelled' ? 'ملغي' : 'قيد الانتظار'}
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button>إغلاق</Button>
+                  </DialogClose>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           {/* Contacts Tab */}
