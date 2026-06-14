@@ -1,16 +1,22 @@
 import { useState } from "react";
 import Layout from "@/components/layout";
-import { HOTELS_DATA } from "@/lib/mock-data";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
-import { MapPin, Star, Wifi, Coffee, Utensils, Bed, X, Info } from "lucide-react";
+import { MapPin, Star, Wifi, Coffee, Utensils, Bed, X, Info, Image as ImageIcon } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function Hotels() {
-  const makkahHotels = HOTELS_DATA.filter(h => h.city === 'Makkah');
-  const madinahHotels = HOTELS_DATA.filter(h => h.city === 'Madinah');
+  const { data: hotels, isLoading } = useQuery({
+    queryKey: ['hotels'],
+    queryFn: api.hotels.getAll,
+  });
+
+  const makkahHotels = hotels?.filter(h => h.city === 'Makkah' || h.city === 'مكة المكرمة') || [];
+  const madinahHotels = hotels?.filter(h => h.city === 'Madinah' || h.city === 'المدينة المنورة') || [];
 
   return (
     <Layout>
@@ -38,18 +44,22 @@ export default function Hotels() {
             </TabsList>
           </div>
 
-          <TabsContent value="makkah" className="space-y-8">
+          <TabsContent value="makkah" className="space-y-8 animate-fade-in-up">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {makkahHotels.map((hotel) => (
-                <HotelCard key={hotel.id} hotel={hotel} />
+              {makkahHotels.map((hotel, index) => (
+                <div key={hotel.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
+                  <HotelCard hotel={hotel} />
+                </div>
               ))}
             </div>
           </TabsContent>
 
-          <TabsContent value="madinah" className="space-y-8">
+          <TabsContent value="madinah" className="space-y-8 animate-fade-in-up">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {madinahHotels.map((hotel) => (
-                <HotelCard key={hotel.id} hotel={hotel} />
+              {madinahHotels.map((hotel, index) => (
+                <div key={hotel.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
+                  <HotelCard hotel={hotel} />
+                </div>
               ))}
             </div>
           </TabsContent>
@@ -59,17 +69,24 @@ export default function Hotels() {
   );
 }
 
-function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
-  const [activeImage, setActiveImage] = useState(hotel.mainImage);
+
+function HotelCard({ hotel }: { hotel: any }) {
+  const [activeImage, setActiveImage] = useState(hotel.images?.[0]);
 
   return (
     <Card className="overflow-hidden border-none shadow-lg hover:shadow-xl transition-all duration-300 group bg-white h-full flex flex-col">
       <div className="relative h-64 overflow-hidden">
-        <img 
-          src={hotel.mainImage} 
-          alt={hotel.name} 
-          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-        />
+        {hotel.images?.[0] ? (
+          <img
+            src={hotel.images[0]}
+            alt={hotel.name}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+          />
+        ) : (
+          <div className="w-full h-full bg-slate-200 flex items-center justify-center">
+            <ImageIcon className="w-12 h-12 text-slate-400" />
+          </div>
+        )}
         <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
           <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
           <span className="font-bold text-sm">{hotel.stars} نجوم</span>
@@ -77,7 +94,7 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4 pt-12">
           <div className="flex items-center text-white gap-2">
             <MapPin className="w-4 h-4 text-secondary" />
-            <span className="text-sm font-medium">يبعد {hotel.distance} عن الحرم</span>
+            <span className="text-sm font-medium">يبعد {hotel.distanceToHaram} عن الحرم</span>
           </div>
         </div>
       </div>
@@ -87,9 +104,9 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
         <p className="text-muted-foreground text-sm line-clamp-2 mb-4 flex-grow">
           {hotel.description}
         </p>
-        
+
         <div className="flex flex-wrap gap-2 mb-6">
-          {hotel.features.slice(0, 3).map((feature, idx) => (
+          {hotel.features?.slice(0, 3).map((feature: string, idx: number) => (
             <Badge key={idx} variant="secondary" className="bg-slate-100 text-slate-700 hover:bg-slate-200">
               {feature}
             </Badge>
@@ -108,9 +125,9 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
               {/* Image Gallery Side */}
               <div className="bg-black relative h-[300px] lg:h-auto flex flex-col">
                 <div className="flex-1 relative overflow-hidden">
-                  <img 
-                    src={activeImage} 
-                    alt={hotel.name} 
+                  <img
+                    src={activeImage || hotel.images?.[0]}
+                    alt={hotel.name}
                     className="w-full h-full object-cover absolute inset-0 transition-opacity duration-300"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
@@ -118,15 +135,15 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
                     <h2 className="text-2xl md:text-3xl font-bold font-serif mb-1">{hotel.name}</h2>
                     <div className="flex items-center gap-2 text-white/80">
                       <MapPin className="w-4 h-4" />
-                      {hotel.location}
+                      {hotel.city === 'Makkah' ? 'مكة المكرمة' : hotel.city === 'Madinah' ? 'المدينة المنورة' : hotel.city}
                     </div>
                   </div>
                 </div>
-                
+
                 {/* Thumbnails */}
                 <div className="h-24 bg-black/90 p-2 flex gap-2 overflow-x-auto">
-                  {hotel.images.map((img, idx) => (
-                    <button 
+                  {hotel.images?.map((img: string, idx: number) => (
+                    <button
                       key={idx}
                       onClick={() => setActiveImage(img)}
                       className={`relative flex-shrink-0 w-24 h-full rounded-md overflow-hidden border-2 transition-all ${activeImage === img ? 'border-secondary opacity-100' : 'border-transparent opacity-60 hover:opacity-100'}`}
@@ -141,8 +158,8 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
               <div className="p-6 lg:p-8 overflow-y-auto bg-white">
                 <div className="flex justify-between items-start mb-6">
                   <div>
-                     <DialogTitle className="text-2xl font-bold text-primary font-serif mb-2">تفاصيل الفندق والمرافق</DialogTitle>
-                     <DialogDescription className="text-muted-foreground">تعرف على كافة مميزات إقامتك في {hotel.name}</DialogDescription>
+                    <DialogTitle className="text-2xl font-bold text-primary font-serif mb-2">تفاصيل الفندق والمرافق</DialogTitle>
+                    <DialogDescription className="text-muted-foreground">تعرف على كافة مميزات إقامتك في {hotel.name}</DialogDescription>
                   </div>
                   <DialogClose asChild>
                     <Button variant="ghost" size="icon" className="rounded-full hover:bg-slate-100">
@@ -159,7 +176,7 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">البعد عن الحرم</p>
-                        <p className="font-bold text-primary text-lg">{hotel.distance}</p>
+                        <p className="font-bold text-primary text-lg">{hotel.distanceToHaram}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 bg-white px-3 py-1 rounded-full shadow-sm">
@@ -184,7 +201,7 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
                       مميزات الفندق
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {hotel.features.map((feature, idx) => (
+                      {hotel.features?.map((feature: string, idx: number) => (
                         <div key={idx} className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
                           <div className="w-2 h-2 rounded-full bg-secondary" />
                           <span className="text-slate-700 font-medium">{feature}</span>
@@ -192,10 +209,19 @@ function HotelCard({ hotel }: { hotel: typeof HOTELS_DATA[0] }) {
                       ))}
                     </div>
                   </div>
-                  
-                  <div className="pt-6 border-t">
-                    <Button className="w-full text-lg h-12 font-bold shadow-lg shadow-primary/20">
-                      احجز إقامتك الآن
+
+                  <div className="pt-6 border-t flex flex-col gap-3">
+                    {hotel.locationUrl && (
+                      <Button
+                        className="w-full text-lg h-12 font-bold shadow-lg shadow-primary/20 gap-2"
+                        onClick={() => window.open(hotel.locationUrl, '_blank')}
+                      >
+                        <MapPin className="w-5 h-5" />
+                        عرض الموقع على الخريطة
+                      </Button>
+                    )}
+                    <Button variant="outline" className="w-full text-lg h-12 font-bold" onClick={() => window.location.href = '/contact'}>
+                      تواصل معنا للحجز
                     </Button>
                   </div>
                 </div>

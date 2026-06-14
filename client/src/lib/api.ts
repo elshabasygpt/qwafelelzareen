@@ -5,18 +5,18 @@ type Trip = {
   returnDate: string;
   departureCity: string;
   hotelName: string;
-  price: string;
+  price: number;
   capacity: number;
   image: string;
   secondaryImage: string | null;
   daysCount: number;
   gatheringLocationUrl: string | null;
   hotelLocationUrl: string | null;
-  showPrice: boolean;
-  privateSingleRoomPrice: string | null;
-  privateDoubleRoomPrice: string | null;
-  privateTripleRoomPrice: string | null;
-  madinahVisitPrice: string | null;
+  showPrice: number;
+  privateSingleRoomPrice: number | null;
+  privateDoubleRoomPrice: number | null;
+  privateTripleRoomPrice: number | null;
+  madinahVisitPrice: number | null;
 };
 
 type TripFeature = {
@@ -173,7 +173,15 @@ export const api = {
     }
     return res.json();
   },
-  
+
+  admin: {
+    getStats: async (): Promise<any> => {
+      const res = await fetch('/api/admin/stats');
+      if (!res.ok) throw new Error('Failed to fetch admin stats');
+      return res.json();
+    },
+  },
+
   trips: {
     getAll: async (): Promise<Trip[]> => {
       const res = await fetch('/api/trips');
@@ -191,16 +199,18 @@ export const api = {
       returnDate: string;
       departureCity: string;
       hotelName: string;
-      price: string;
+      price: number;
       capacity: number;
       image: string;
       secondaryImage?: string;
       daysCount: number;
       gatheringLocationUrl?: string;
       hotelLocationUrl?: string;
-      showPrice?: boolean;
-      privateDoubleRoomPrice?: string;
-      privateTripleRoomPrice?: string;
+      showPrice?: number;
+      privateSingleRoomPrice?: number | null;
+      privateDoubleRoomPrice?: number | null;
+      privateTripleRoomPrice?: number | null;
+      madinahVisitPrice?: number | null;
     }) => {
       const res = await fetch('/api/admin/trips', {
         method: 'POST',
@@ -209,7 +219,12 @@ export const api = {
       });
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || 'Failed to create trip');
+        console.error('Trip creation error response:', error);
+        const errorMessage = error.message || 'Failed to create trip';
+        console.error('Throwing error:', errorMessage);
+        const err = new Error(errorMessage) as any;
+        err.fieldErrors = error.fieldErrors;
+        throw err;
       }
       return res.json();
     },
@@ -219,16 +234,18 @@ export const api = {
       returnDate: string;
       departureCity: string;
       hotelName: string;
-      price: string;
+      price: number;
       capacity: number;
       image: string;
       secondaryImage: string | null;
       daysCount: number;
       gatheringLocationUrl: string | null;
       hotelLocationUrl: string | null;
-      showPrice: boolean;
-      privateDoubleRoomPrice: string | null;
-      privateTripleRoomPrice: string | null;
+      showPrice: number;
+      privateSingleRoomPrice: number | null;
+      privateDoubleRoomPrice: number | null;
+      privateTripleRoomPrice: number | null;
+      madinahVisitPrice: number | null;
     }>) => {
       const res = await fetch(`/api/admin/trips/${id}`, {
         method: 'PUT',
@@ -252,7 +269,7 @@ export const api = {
       return res.json();
     },
   },
-  
+
   tripFeatures: {
     getByTripId: async (tripId: number): Promise<TripFeature[]> => {
       const res = await fetch(`/api/trips/${tripId}/features`);
@@ -282,14 +299,14 @@ export const api = {
       return res.json();
     },
   },
-  
+
   tripCityOptions: {
     getByTripId: async (tripId: number): Promise<TripCityOption[]> => {
       const res = await fetch(`/api/trips/${tripId}/city-options`);
       if (!res.ok) throw new Error('Failed to fetch city options');
       return res.json();
     },
-    create: async (tripId: number, data: { cityName: string; gatheringLocationUrl?: string; price: string }) => {
+    create: async (tripId: number, data: { cityName: string; gatheringLocationUrl?: string; price: number }) => {
       const res = await fetch(`/api/admin/trips/${tripId}/city-options`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -312,7 +329,7 @@ export const api = {
       return res.json();
     },
   },
-  
+
   bookings: {
     create: async (data: {
       tripId: number;
@@ -320,6 +337,8 @@ export const api = {
       nationalId: string;
       nationality?: string;
       phone: string;
+      gender?: string;
+      familyStatus?: string;
       passengersCount: number;
       adultsCount: number;
       childrenCount: number;
@@ -328,7 +347,7 @@ export const api = {
       additionalPassengers?: string;
       departureCity?: string;
       roomType?: string;
-      madinahVisit?: boolean;
+      madinahVisit?: number;
     }) => {
       const res = await fetch('/api/bookings', {
         method: 'POST',
@@ -366,7 +385,7 @@ export const api = {
       return res.json();
     },
   },
-  
+
   contacts: {
     create: async (data: {
       fullName: string;
@@ -428,7 +447,7 @@ export const api = {
       return res.json();
     },
   },
-  
+
   auth: {
     login: async (username: string, password: string) => {
       const res = await fetch('/api/auth/login', {
@@ -455,7 +474,7 @@ export const api = {
       return res.json();
     },
   },
-  
+
   departureCities: {
     getAll: async (): Promise<DepartureCity[]> => {
       const res = await fetch('/api/departure-cities');
@@ -669,6 +688,52 @@ export const api = {
     },
   },
 
+  heroSections: {
+    getAll: async (page?: string): Promise<any[]> => {
+      const url = page ? `/api/hero-sections?page=${page}` : '/api/hero-sections';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch hero sections');
+      return res.json();
+    },
+    getActive: async (page: string): Promise<any> => {
+      const res = await fetch(`/api/hero-sections/active/${page}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    create: async (data: any): Promise<any> => {
+      const res = await fetch('/api/admin/hero-sections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create hero section');
+      }
+      return res.json();
+    },
+    update: async (id: number, data: any): Promise<any> => {
+      const res = await fetch(`/api/admin/hero-sections/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update hero section');
+      }
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/admin/hero-sections/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to delete hero section');
+      }
+      return res.json();
+    },
+  },
+
   services: {
     getAll: async (): Promise<Service[]> => {
       const res = await fetch('/api/services');
@@ -826,6 +891,125 @@ export const api = {
         throw new Error(error.message || 'Failed to delete testimonial');
       }
       return res.json();
+    },
+  },
+
+  settings: {
+    getAll: async (): Promise<any[]> => {
+      const res = await fetch('/api/settings');
+      if (!res.ok) throw new Error('Failed to fetch settings');
+      return res.json();
+    },
+    update: async (key: string, value: string) => {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, value }),
+      });
+      if (!res.ok) throw new Error('Failed to update setting');
+      return res.json();
+    },
+  },
+
+  pages: {
+    getAll: async (): Promise<any[]> => {
+      const res = await fetch('/api/pages');
+      if (!res.ok) throw new Error('Failed to fetch pages');
+      return res.json();
+    },
+    getBySlug: async (slug: string): Promise<any> => {
+      const res = await fetch(`/api/pages/${slug}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    create: async (data: any) => {
+      const res = await fetch('/api/pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create page');
+      return res.json();
+    },
+    update: async (id: number, data: any) => {
+      const res = await fetch(`/api/pages/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update page');
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/pages/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete page');
+    },
+  },
+
+  menuItems: {
+    getAll: async (location?: string): Promise<any[]> => {
+      const url = location ? `/api/menu-items?location=${location}` : '/api/menu-items';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch menu items');
+      return res.json();
+    },
+    create: async (data: any) => {
+      const res = await fetch('/api/menu-items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create menu item');
+      return res.json();
+    },
+    update: async (id: number, data: any) => {
+      const res = await fetch(`/api/menu-items/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update menu item');
+      return res.json();
+    },
+    delete: async (id: number) => {
+      const res = await fetch(`/api/menu-items/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete menu item');
+    },
+  },
+
+  users: {
+    getAll: async (): Promise<any[]> => {
+      const res = await fetch('/api/users');
+      if (!res.ok) throw new Error('Failed to fetch users');
+      return res.json();
+    },
+    create: async (data: any) => {
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Failed to create user');
+      }
+      return res.json();
+    },
+    update: async (id: string, data: any) => {
+      const res = await fetch(`/api/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Failed to update user');
+      }
+      return res.json();
+    },
+    delete: async (id: string) => {
+      const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete user');
     },
   },
 };

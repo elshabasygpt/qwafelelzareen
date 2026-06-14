@@ -4,3 +4,8 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+.env
+*.db
+*.db-*
+uploads/
+scratch_*.js

@@ -1,14 +1,26 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import pg from "pg";
 import * as schema from "@shared/schema";
+import { drizzle } from "drizzle-orm/mysql2";
+import mysql from "mysql2/promise";
 
-const { Pool } = pg;
+let db: any;
 
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
-  );
-}
+// MySQL Connection Configuration
+const mysqlConfig = {
+  host: process.env.MYSQL_HOST || "localhost",
+  user: process.env.MYSQL_USER || "root",
+  password: process.env.MYSQL_PASSWORD || "",
+  database: process.env.MYSQL_DATABASE || "career_canvas",
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+};
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-export const db = drizzle(pool, { schema });
+// Create MySQL connection pool
+const pool = mysql.createPool(mysqlConfig);
+
+// Initialize Drizzle with MySQL
+db = drizzle(pool, { schema, mode: "default" });
+
+console.log(`Connected to MySQL database: ${mysqlConfig.database}`);
+
+export { db };

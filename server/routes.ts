@@ -1,13 +1,30 @@
 import type { Express } from "express";
+import bcrypt from "bcryptjs";
 import { type Server } from "http";
 import { storage } from "./storage";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
-import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, insertWhyChooseUsSchema, insertPartnerSchema, insertTestimonialSchema, type User } from "@shared/schema";
+import { insertBookingSchema, insertContactSchema, insertTripSchema, insertTripFeatureSchema, insertTripCityOptionSchema, insertDepartureCitySchema, insertFleetSchema, insertHotelSchema, insertGallerySchema, insertCompanyInfoSchema, insertServiceSchema, insertWhyChooseUsSchema, insertPartnerSchema, insertTestimonialSchema, insertBlogCategorySchema, insertBlogPostSchema, insertDelegateSchema, insertPilgrimSchema, insertDelegatePaymentSchema, type User } from "@shared/schema";
+import { collectionPoints, driverAlerts } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { log } from "./index";
+import driverRoutes from "./driver-routes";
+import { db } from "./db";
+import { eq, desc, sql } from "drizzle-orm";
+
+declare global {
+  namespace Express {
+    interface User {
+      id: string;
+      username: string;
+      password?: string;
+      role: string;
+    }
+  }
+}
 
 const uploadDir = path.join(process.cwd(), "uploads");
 if (!fs.existsSync(uploadDir)) {
@@ -42,7 +59,7 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  
+
   // Configure session middleware
   app.use(
     session({
@@ -65,14 +82,14 @@ export async function registerRoutes(
     new LocalStrategy(async (username, password, done) => {
       try {
         const user = await storage.getUserByUsername(username);
-        
+
         if (!user) {
           return done(null, false, { message: "اسم المستخدم أو كلمة المرور غير صحيحة" });
         }
 
-        // In production, you should hash passwords using bcrypt
-        // For now, we're doing simple comparison
-        if (user.password !== password) {
+        // Compare hashed password
+        const isValid = await bcrypt.compare(password, user.password);
+        if (!isValid) {
           return done(null, false, { message: "اسم المستخدم أو كلمة المرور غير صحيحة" });
         }
 
@@ -105,6 +122,9 @@ export async function registerRoutes(
     }
     res.status(401).json({ message: "غير مصرح. يرجى تسجيل الدخول." });
   };
+
+  // Register Driver Portal Routes
+  app.use("/api/driver", driverRoutes);
 
   // ============================================
   // Public Routes
@@ -156,11 +176,38 @@ export async function registerRoutes(
       res.status(201).json(booking);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الحجز غير صالحة", 
-          errors: error.errors 
+        // Map field names to Arabic labels
+        const fieldLabels: Record<string, string> = {
+          tripId: "رقم الرحلة",
+          customerName: "الاسم الرباعي",
+          nationalId: "رقم الهوية/الباسبور",
+          nationality: "الجنسية",
+          phone: "رقم الجوال",
+          passengersCount: "عدد الركاب",
+          adultsCount: "عدد الكبار",
+          childrenCount: "عدد الأطفال",
+          infantsCount: "عدد الرضع",
+          childrenAges: "أعمار الأطفال",
+          additionalPassengers: "الركاب الإضافيون",
+          departureCity: "مدينة الانطلاق",
+          roomType: "نوع الغرفة",
+          madinahVisit: "زيارة المدينة المنورة",
+        };
+
+        const fieldErrors = error.errors.map((err: any) => {
+          const fieldName = fieldLabels[err.path[0]] || err.path[0];
+          return `• ${fieldName}: ${err.message}`;
+        });
+
+        const errorMessage = `بيانات الحجز غير صالحة:\n${fieldErrors.join('\n')}`;
+        log(`Booking validation error: ${errorMessage}`);
+
+        return res.status(400).json({
+          message: errorMessage,
+          fieldErrors: error.flatten().fieldErrors
         });
       }
+      log(`Booking creation error: ${error.message}`);
       res.status(500).json({ message: "خطأ في إنشاء الحجز", error: error.message });
     }
   });
@@ -176,9 +223,9 @@ export async function registerRoutes(
       res.status(201).json(contact);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات النموذج غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات النموذج غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إرسال الرسالة", error: error.message });
@@ -195,7 +242,7 @@ export async function registerRoutes(
       if (err) {
         return res.status(500).json({ message: "خطأ في تسجيل الدخول" });
       }
-      
+
       if (!user) {
         return res.status(401).json({ message: info?.message || "اسم المستخدم أو كلمة المرور غير صحيحة" });
       }
@@ -204,12 +251,12 @@ export async function registerRoutes(
         if (err) {
           return res.status(500).json({ message: "خطأ في تسجيل الدخول" });
         }
-        
+
         // Return user without password
         const { password, ...userWithoutPassword } = user;
-        return res.json({ 
+        return res.json({
           message: "تم تسجيل الدخول بنجاح",
-          user: userWithoutPassword 
+          user: userWithoutPassword
         });
       });
     })(req, res, next);
@@ -238,7 +285,51 @@ export async function registerRoutes(
 
   // ============================================
   // Protected Admin Routes
-  // ============================================
+  // ============================================  });
+
+  // GET /api/admin/stats - Get admin dashboard statistics
+  app.get("/api/admin/stats", isAuthenticated, async (req, res) => {
+    try {
+      const [bookings, contacts, trips, hotels, posts] = await Promise.all([
+        storage.getBookings(),
+        storage.getContacts(),
+        storage.getTrips(),
+        storage.getHotels(),
+        storage.getBlogPosts(),
+      ]);
+
+      const thisMonth = new Date();
+      thisMonth.setDate(1);
+      thisMonth.setHours(0, 0, 0, 0);
+
+      const bookingsThisMonth = bookings.filter((b: any) => {
+        const createdAt = new Date(b.createdAt || 0);
+        return createdAt >= thisMonth;
+      });
+
+      const unreadContacts = contacts.filter((c: any) => !c.isRead);
+
+      const stats = {
+        totalTrips: trips.length,
+        totalBookings: bookings.length,
+        bookingsThisMonth: bookingsThisMonth.length,
+        unreadMessages: unreadContacts.length,
+        totalHotels: hotels.length,
+        totalPosts: posts.length,
+        publishedPosts: posts.filter((p: any) => p.isPublished).length,
+        recentBookings: bookings
+          .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+          .slice(0, 5),
+        recentContacts: contacts
+          .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+          .slice(0, 5),
+      };
+
+      res.json(stats);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الإحصائيات", error: error.message });
+    }
+  });
 
   // GET /api/admin/bookings - List all bookings (admin only)
   app.get("/api/admin/bookings", isAuthenticated, async (_req, res) => {
@@ -260,8 +351,8 @@ export async function registerRoutes(
 
       const { status } = req.body;
       if (!status || !['pending', 'confirmed', 'cancelled'].includes(status)) {
-        return res.status(400).json({ 
-          message: "الحالة غير صالحة. يجب أن تكون: pending, confirmed, أو cancelled" 
+        return res.status(400).json({
+          message: "الحالة غير صالحة. يجب أن تكون: pending, confirmed, أو cancelled"
         });
       }
 
@@ -334,17 +425,40 @@ export async function registerRoutes(
   // POST /api/admin/trips - Create new trip (admin only)
   app.post("/api/admin/trips", isAuthenticated, async (req, res) => {
     try {
+      log(`Trip creation request received: ${JSON.stringify(req.body).substring(0, 200)}...`);
       const validatedData = insertTripSchema.parse(req.body);
       const trip = await storage.createTrip(validatedData);
       res.status(201).json(trip);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الرحلة غير صالحة", 
-          errors: error.errors 
+        log(`Zod validation error in trip creation: ${JSON.stringify(error.errors.slice(0, 3))}`);
+        // Extract specific field errors from Zod and format them clearly
+        const fieldErrors = error.errors.map((err: any) => {
+          const field = err.path.join('.');
+          const fieldLabels: Record<string, string> = {
+            title: "عنوان الرحلة",
+            departureDate: "تاريخ المغادرة",
+            returnDate: "تاريخ العودة",
+            departureCity: "مدينة المغادرة",
+            hotelName: "اسم الفندق",
+            price: "السعر",
+            capacity: "السعة",
+            daysCount: "عدد الأيام",
+            image: "الصورة الرئيسية",
+          };
+          const fieldName = fieldLabels[field] || field;
+          return `• ${fieldName}: ${err.message}`;
+        });
+
+        const errorMessage = `خطأ في البيانات المدخلة:\n${fieldErrors.join('\n')}`;
+        log(`Sending error response: ${errorMessage}`);
+        return res.status(400).json({
+          message: errorMessage,
+          fieldErrors: error.flatten().fieldErrors
         });
       }
-      res.status(500).json({ message: "خطأ في إنشاء الرحلة", error: error.message });
+      log(`Unexpected error in trip creation: ${error.message}`);
+      res.status(500).json({ message: "خطأ في إنشاء الرحلة: " + error.message });
     }
   });
 
@@ -356,13 +470,15 @@ export async function registerRoutes(
         return res.status(400).json({ message: "معرف الرحلة غير صالح" });
       }
 
+      log(`Updating trip ${id} with data:`, JSON.stringify(req.body));
+
       const updateData: any = {};
       if (req.body.title !== undefined) updateData.title = req.body.title;
       if (req.body.departureDate !== undefined) updateData.departureDate = req.body.departureDate;
       if (req.body.returnDate !== undefined) updateData.returnDate = req.body.returnDate;
       if (req.body.departureCity !== undefined) updateData.departureCity = req.body.departureCity;
       if (req.body.hotelName !== undefined) updateData.hotelName = req.body.hotelName;
-      if (req.body.price !== undefined) updateData.price = String(req.body.price);
+      if (req.body.price !== undefined) updateData.price = Number(req.body.price);
       if (req.body.capacity !== undefined) updateData.capacity = Number(req.body.capacity);
       if (req.body.image !== undefined) updateData.image = req.body.image;
       if (req.body.daysCount !== undefined) updateData.daysCount = Number(req.body.daysCount);
@@ -370,6 +486,12 @@ export async function registerRoutes(
       if (req.body.hotelLocationUrl !== undefined) updateData.hotelLocationUrl = req.body.hotelLocationUrl || null;
       if (req.body.secondaryImage !== undefined) updateData.secondaryImage = req.body.secondaryImage || null;
       if (req.body.showPrice !== undefined) updateData.showPrice = Boolean(req.body.showPrice);
+      if (req.body.privateSingleRoomPrice !== undefined) updateData.privateSingleRoomPrice = req.body.privateSingleRoomPrice !== null ? Number(req.body.privateSingleRoomPrice) : null;
+      if (req.body.privateDoubleRoomPrice !== undefined) updateData.privateDoubleRoomPrice = req.body.privateDoubleRoomPrice !== null ? Number(req.body.privateDoubleRoomPrice) : null;
+      if (req.body.privateTripleRoomPrice !== undefined) updateData.privateTripleRoomPrice = req.body.privateTripleRoomPrice !== null ? Number(req.body.privateTripleRoomPrice) : null;
+      if (req.body.madinahVisitPrice !== undefined) updateData.madinahVisitPrice = req.body.madinahVisitPrice !== null ? Number(req.body.madinahVisitPrice) : null;
+
+      log(`Processed update data:`, JSON.stringify(updateData));
 
       const trip = await storage.updateTrip(id, updateData);
       if (!trip) {
@@ -378,6 +500,7 @@ export async function registerRoutes(
 
       res.json(trip);
     } catch (error: any) {
+      log(`Error updating trip: ${error.message}`);
       res.status(500).json({ message: "خطأ في تحديث الرحلة", error: error.message });
     }
   });
@@ -460,9 +583,9 @@ export async function registerRoutes(
       res.status(201).json(feature);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الميزة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات الميزة غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إضافة الميزة", error: error.message });
@@ -523,16 +646,16 @@ export async function registerRoutes(
         tripId,
         cityName: req.body.cityName,
         gatheringLocationUrl: req.body.gatheringLocationUrl || null,
-        price: String(req.body.price),
+        price: Number(req.body.price),
       });
 
       const cityOption = await storage.createTripCityOption(validatedData);
       res.status(201).json(cityOption);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات المدينة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات المدينة غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إضافة المدينة", error: error.message });
@@ -579,9 +702,9 @@ export async function registerRoutes(
       res.status(201).json(city);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات المدينة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات المدينة غير صالحة",
+          errors: error.errors
         });
       }
       if (error.code === '23505') {
@@ -607,9 +730,9 @@ export async function registerRoutes(
       res.json(city);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات المدينة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات المدينة غير صالحة",
+          errors: error.errors
         });
       }
       if (error.code === '23505') {
@@ -677,9 +800,9 @@ export async function registerRoutes(
       res.status(201).json(fleetItem);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات المركبة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات المركبة غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إضافة المركبة", error: error.message });
@@ -770,12 +893,159 @@ export async function registerRoutes(
       res.status(201).json(hotel);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الفندق غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات الفندق غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إضافة الفندق", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Gallery Routes
+  // ============================================
+
+  // GET /api/gallery - Get all gallery items (public)
+  app.get("/api/gallery", async (_req, res) => {
+    try {
+      const items = await storage.getGallery();
+      res.json(items);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الصور", error: error.message });
+    }
+  });
+
+  // POST /api/admin/gallery - Add gallery item (admin only)
+  app.post("/api/admin/gallery", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertGallerySchema.parse(req.body);
+      const item = await storage.createGallery(validatedData);
+      res.status(201).json(item);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({
+          message: "بيانات الصورة غير صالحة",
+          errors: error.errors
+        });
+      }
+      res.status(500).json({ message: "خطأ في إضافة الصورة", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/gallery/:id - Update gallery item (admin only)
+  app.put("/api/admin/gallery/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الصورة غير صالح" });
+      }
+
+      const updateData: any = {};
+      if (req.body.title !== undefined) updateData.title = req.body.title;
+      if (req.body.type !== undefined) updateData.type = req.body.type;
+      if (req.body.url !== undefined) updateData.url = req.body.url;
+      if (req.body.thumbnail !== undefined) updateData.thumbnail = req.body.thumbnail;
+      if (req.body.tripName !== undefined) updateData.tripName = req.body.tripName;
+      if (req.body.date !== undefined) updateData.date = req.body.date;
+
+      const item = await storage.updateGallery(id, updateData);
+      if (!item) {
+        return res.status(404).json({ message: "الصورة غير موجودة" });
+      }
+      res.json(item);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الصورة", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/gallery/:id - Delete gallery item (admin only)
+  app.delete("/api/admin/gallery/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الصورة غير صالح" });
+      }
+
+      const deleted = await storage.deleteGallery(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الصورة غير موجودة" });
+      }
+      res.json({ message: "تم حذف الصورة بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الصورة", error: error.message });
+    }
+  });
+
+  // ===== Hero Sections Routes =====
+  // GET /api/hero-sections?page=home - Get hero sections (public)
+  app.get("/api/hero-sections", async (req, res) => {
+    try {
+      const page = req.query.page as string | undefined;
+      const heroSectionsList = await storage.getHeroSections(page);
+      res.json(heroSectionsList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب البيانات", error: error.message });
+    }
+  });
+
+  // GET /api/hero-sections/active/:page - Get active hero section for a page (public)
+  app.get("/api/hero-sections/active/:page", async (req, res) => {
+    try {
+      const page = req.params.page;
+      const heroSection = await storage.getActiveHeroSection(page);
+      if (!heroSection) {
+        return res.status(404).json({ message: "لا يوجد محتوى نشط" });
+      }
+      res.json(heroSection);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب البيانات", error: error.message });
+    }
+  });
+
+  // POST /api/admin/hero-sections - Create hero section (admin only)
+  app.post("/api/admin/hero-sections", isAuthenticated, async (req, res) => {
+    try {
+      const newHeroSection = await storage.createHeroSection(req.body);
+      res.status(201).json(newHeroSection);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إضافة المحتوى", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/hero-sections/:id - Update hero section (admin only)
+  app.put("/api/admin/hero-sections/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف غير صالح" });
+      }
+
+      const updated = await storage.updateHeroSection(id, req.body);
+      if (!updated) {
+        return res.status(404).json({ message: "المحتوى غير موجود" });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث المحتوى", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/hero-sections/:id - Delete hero section (admin only)
+  app.delete("/api/admin/hero-sections/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف غير صالح" });
+      }
+
+      const deleted = await storage.deleteHeroSection(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "المحتوى غير موجود" });
+      }
+      res.json({ message: "تم حذف المحتوى بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف المحتوى", error: error.message });
     }
   });
 
@@ -962,9 +1232,9 @@ export async function registerRoutes(
       res.json(info);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الشركة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات الشركة غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في تحديث بيانات الشركة", error: error.message });
@@ -993,9 +1263,9 @@ export async function registerRoutes(
       res.status(201).json(service);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الخدمة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات الخدمة غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إنشاء الخدمة", error: error.message });
@@ -1062,9 +1332,9 @@ export async function registerRoutes(
       res.status(201).json(item);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إنشاء العنصر", error: error.message });
@@ -1135,9 +1405,9 @@ export async function registerRoutes(
       res.status(201).json(partner);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الشريك غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات الشريك غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إنشاء الشريك", error: error.message });
@@ -1209,9 +1479,9 @@ export async function registerRoutes(
       res.status(201).json(testimonial);
     } catch (error: any) {
       if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          message: "بيانات الشهادة غير صالحة", 
-          errors: error.errors 
+        return res.status(400).json({
+          message: "بيانات الشهادة غير صالحة",
+          errors: error.errors
         });
       }
       res.status(500).json({ message: "خطأ في إنشاء الشهادة", error: error.message });
@@ -1259,6 +1529,1502 @@ export async function registerRoutes(
       res.json({ message: "تم حذف الشهادة بنجاح" });
     } catch (error: any) {
       res.status(500).json({ message: "خطأ في حذف الشهادة", error: error.message });
+    }
+  });
+
+  // Site Settings
+  app.get("/api/settings", async (_req, res) => {
+    const settings = await storage.getSiteSettings();
+    res.json(settings);
+  });
+
+  app.post("/api/settings", isAuthenticated, async (req, res) => {
+    const { key, value } = req.body;
+    if (!key) return res.status(400).json({ message: "Key is required" });
+
+    try {
+      const existing = await storage.getSiteSettingByKey(key);
+      if (existing) {
+        const updated = await storage.updateSiteSetting(key, value || '');
+        res.json(updated);
+      } else {
+        // Create new setting with all required fields
+        const created = await storage.createSiteSetting({
+          key,
+          value: value || '',
+          type: 'text',
+          group: 'general',
+          label: key,
+          description: null
+        });
+        res.json(created);
+      }
+    } catch (error: any) {
+      console.error('Settings update error:', error);
+      res.status(500).json({ message: error.message || 'Failed to save setting' });
+    }
+  });
+
+  // Pages
+  app.get("/api/pages", async (_req, res) => {
+    const pages = await storage.getPages();
+    res.json(pages);
+  });
+
+  app.get("/api/pages/:slug", async (req, res) => {
+    const page = await storage.getPageBySlug(req.params.slug);
+    if (!page) return res.status(404).json({ message: "Page not found" });
+    res.json(page);
+  });
+
+  app.post("/api/pages", isAuthenticated, async (req, res) => {
+    try {
+      const page = await storage.createPage(req.body);
+      res.json(page);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/pages/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+
+    try {
+      const page = await storage.updatePage(id, req.body);
+      if (!page) return res.status(404).json({ message: "Page not found" });
+      res.json(page);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/pages/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+
+    const success = await storage.deletePage(id);
+    if (!success) return res.status(404).json({ message: "Page not found" });
+    res.sendStatus(204);
+  });
+
+  // Menu Items
+  app.get("/api/menu-items", async (req, res) => {
+    if (req.query.location) {
+      const items = await storage.getMenuItemsByLocation(req.query.location as string);
+      res.json(items);
+    } else {
+      const items = await storage.getMenuItems();
+      res.json(items);
+    }
+  });
+
+  app.post("/api/menu-items", isAuthenticated, async (req, res) => {
+    try {
+      const item = await storage.createMenuItem(req.body);
+      res.json(item);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.patch("/api/menu-items/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+
+    try {
+      const item = await storage.updateMenuItem(id, req.body);
+      if (!item) return res.status(404).json({ message: "Item not found" });
+      res.json(item);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/menu-items/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+
+    const success = await storage.deleteMenuItem(id);
+    if (!success) return res.status(404).json({ message: "Item not found" });
+    res.sendStatus(204);
+  });
+
+  // Users (Admin)
+  app.get("/api/users", isAuthenticated, async (_req, res) => {
+    const users = await storage.getUsers();
+    res.json(users);
+  });
+
+  // Create User
+  app.post("/api/users", isAuthenticated, async (req, res) => {
+    try {
+      if (req.user?.role !== "admin") {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const { username, password, role } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({ message: "Username and password are required" });
+      }
+
+      // Check if username exists
+      const existing = await storage.getUserByUsername(username);
+      if (existing) {
+        return res.status(400).json({ message: "اسم المستخدم موجود مسبقاً" });
+      }
+
+      const user = await storage.createUser({
+        username,
+        password,
+        role: role || "user"
+      });
+
+      res.status(201).json(user);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Update User (Role, Username, Password)
+  app.patch("/api/users/:id", isAuthenticated, async (req, res) => {
+    try {
+      if (req.user?.role !== "admin") {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const updateData: any = {};
+      if (req.body.role) updateData.role = req.body.role;
+      if (req.body.username) updateData.username = req.body.username;
+
+      // Only update password if provided and not empty
+      if (req.body.password && req.body.password.trim().length > 0) {
+        updateData.password = req.body.password;
+      }
+
+      // Verify username uniqueness if changing username
+      if (updateData.username) {
+        const existing = await storage.getUserByUsername(updateData.username);
+        if (existing && existing.id !== req.params.id) {
+          return res.status(400).json({ message: "اسم المستخدم مستخدم بالفعل" });
+        }
+      }
+
+      const user = await storage.updateUser(req.params.id, updateData);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      res.json(user);
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/users/:id", isAuthenticated, async (req, res) => {
+    if (req.user?.role !== "admin") {
+      return res.status(403).json({ message: "Unauthorized" });
+    }
+
+    // Prevent deleting self
+    if (req.user.id === req.params.id) {
+      return res.status(400).json({ message: "Cannot delete yourself" });
+    }
+
+    const success = await storage.deleteUser(req.params.id);
+    if (!success) return res.status(404).json({ message: "User not found" });
+    res.sendStatus(204);
+  });
+
+  // ============================================
+  // Hotels Routes
+  // ============================================
+
+  // GET /api/hotels - Get all hotels (public)
+  app.get("/api/hotels", async (_req, res) => {
+    try {
+      const hotelsList = await storage.getHotels();
+      res.json(hotelsList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الفنادق", error: error.message });
+    }
+  });
+
+  // GET /api/hotels/:id - Get hotel by ID
+  app.get("/api/hotels/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      const hotel = await storage.getHotelById(id);
+      if (!hotel) return res.status(404).json({ message: "Hotel not found" });
+      res.json(hotel);
+    } catch (error: any) {
+      res.status(500).json({ message: "Error fetching hotel", error: error.message });
+    }
+  });
+
+  // POST /api/admin/hotels - Create new hotel (admin only)
+  app.post("/api/admin/hotels", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertHotelSchema.parse(req.body);
+      const hotel = await storage.createHotel(validatedData);
+      res.status(201).json(hotel);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({
+          message: "بيانات الفندق غير صالحة",
+          errors: error.errors
+        });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء الفندق", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/hotels/:id - Update hotel (admin only)
+  app.put("/api/admin/hotels/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الفندق غير صالح" });
+      }
+
+      const hotel = await storage.updateHotel(id, req.body);
+      if (!hotel) {
+        return res.status(404).json({ message: "الفندق غير موجود" });
+      }
+      res.json(hotel);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الفندق", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/hotels/:id - Delete hotel (admin only)
+  app.delete("/api/admin/hotels/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الفندق غير صالح" });
+      }
+
+      const deleted = await storage.deleteHotel(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "الفندق غير موجود" });
+      }
+      res.json({ message: "تم حذف الفندق بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الفندق", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Blog Routes
+  // ============================================
+
+  // Public Blog Routes
+
+  // GET /api/blog/categories - Get all categories
+  app.get("/api/blog/categories", async (_req, res) => {
+    try {
+      const categories = await storage.getBlogCategories();
+      res.json(categories);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب التصنيفات", error: error.message });
+    }
+  });
+
+  // GET /api/blog/posts - Get all published posts
+  app.get("/api/blog/posts", async (req, res) => {
+    try {
+      const categoryId = req.query.categoryId ? parseInt(req.query.categoryId as string) : undefined;
+      const publishedOnly = true;
+
+      let posts;
+      if (categoryId && !isNaN(categoryId)) {
+        posts = await storage.getBlogPostsByCategory(categoryId, publishedOnly);
+      } else {
+        posts = await storage.getBlogPosts(publishedOnly);
+      }
+      res.json(posts);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المقالات", error: error.message });
+    }
+  });
+
+  // GET /api/blog/posts/:slug - Get single post by slug
+  app.get("/api/blog/posts/:slug", async (req, res) => {
+    try {
+      const post = await storage.getBlogPostBySlug(req.params.slug);
+      if (!post) {
+        return res.status(404).json({ message: "المقال غير موجود" });
+      }
+
+      // Check if published or admin
+      if (!post.isPublished && !req.isAuthenticated()) {
+        return res.status(404).json({ message: "المقال غير موجود" });
+      }
+
+      // Increment views
+      await storage.incrementBlogPostViews(post.id);
+
+      res.json(post);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المقال", error: error.message });
+    }
+  });
+
+  // Admin Blog Routes
+
+  // POST /api/admin/blog/categories - Create category
+  app.post("/api/admin/blog/categories", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertBlogCategorySchema.parse(req.body);
+      const category = await storage.createBlogCategory(validatedData);
+      res.status(201).json(category);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "بيانات التصنيف غير صالحة", errors: error.errors });
+      }
+      if (error.code === '23505') {
+        return res.status(400).json({ message: "اسم التصنيف أو الرابط موجود مسبقاً" });
+      }
+      res.status(500).json({ message: "خطأ في إضافة التصنيف", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/blog/categories/:id - Update category
+  app.put("/api/admin/blog/categories/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "معرف التصنيف غير صالح" });
+
+      const validatedData = insertBlogCategorySchema.partial().parse(req.body);
+      const category = await storage.updateBlogCategory(id, validatedData);
+      if (!category) return res.status(404).json({ message: "التصنيف غير موجود" });
+      res.json(category);
+    } catch (error: any) {
+      if (error.code === '23505') {
+        return res.status(400).json({ message: "اسم التصنيف أو الرابط موجود مسبقاً" });
+      }
+      res.status(500).json({ message: "خطأ في تحديث التصنيف", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/blog/categories/:id - Delete category
+  app.delete("/api/admin/blog/categories/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "معرف التصنيف غير صالح" });
+
+      const success = await storage.deleteBlogCategory(id);
+      if (!success) return res.status(404).json({ message: "التصنيف غير موجود" });
+      res.json({ message: "تم حذف التصنيف بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف التصنيف", error: error.message });
+    }
+  });
+
+  // GET /api/admin/blog/posts - Get all posts (including unpublished)
+  app.get("/api/admin/blog/posts", isAuthenticated, async (_req, res) => {
+    try {
+      const posts = await storage.getBlogPosts(false);
+      res.json(posts);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المقالات", error: error.message });
+    }
+  });
+
+  // POST /api/admin/blog/posts - Create post
+  app.post("/api/admin/blog/posts", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertBlogPostSchema.parse(req.body);
+      const post = await storage.createBlogPost(validatedData);
+      res.status(201).json(post);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "بيانات المقال غير صالحة", errors: error.errors });
+      }
+      if (error.code === '23505') {
+        return res.status(400).json({ message: "رابط المقال موجود مسبقاً" });
+      }
+      res.status(500).json({ message: "خطأ في إضافة المقال", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/blog/posts/:id - Update post
+  app.put("/api/admin/blog/posts/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "معرف المقال غير صالح" });
+
+      const validatedData = insertBlogPostSchema.partial().parse(req.body);
+      const post = await storage.updateBlogPost(id, validatedData);
+      if (!post) return res.status(404).json({ message: "المقال غير موجود" });
+      res.json(post);
+    } catch (error: any) {
+      if (error.code === '23505') {
+        return res.status(400).json({ message: "رابط المقال موجود مسبقاً" });
+      }
+      res.status(500).json({ message: "خطأ في تحديث المقال", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/blog/posts/:id - Delete post
+  app.delete("/api/admin/blog/posts/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "معرف المقال غير صالح" });
+
+      const success = await storage.deleteBlogPost(id);
+      if (!success) return res.status(404).json({ message: "المقال غير موجود" });
+      res.json({ message: "تم حذف المقال بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف المقال", error: error.message });
+    }
+  });
+
+  // ============================================
+  // نظام إدارة المناديب - Delegate Management System
+  // ============================================
+
+  // Middleware للتحقق من صلاحية المندوب
+  const isDelegateAuthenticated = async (req: any, res: any, next: any) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "غير مصرح. يرجى تسجيل الدخول." });
+    }
+
+    const user = req.user as User;
+    const delegate = await storage.getDelegateByUserId(user.id);
+
+    if (!delegate) {
+      return res.status(403).json({ message: "هذا الحساب ليس مندوباً مسجلاً" });
+    }
+
+    if (delegate.status !== 'active') {
+      return res.status(403).json({ message: "حساب المندوب غير نشط" });
+    }
+
+    (req as any).delegate = delegate;
+    next();
+  };
+
+  // ============================================
+  // Admin Delegates Management Routes
+  // ============================================
+
+  // GET /api/admin/delegates - قائمة المناديب
+  app.get("/api/admin/delegates", isAuthenticated, async (_req, res) => {
+    try {
+      const delegatesList = await storage.getDelegates();
+      res.json(delegatesList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المناديب", error: error.message });
+    }
+  });
+
+  // GET /api/admin/delegates/:id - تفاصيل مندوب
+  app.get("/api/admin/delegates/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المندوب غير صالح" });
+      }
+
+      const delegate = await storage.getDelegateById(id);
+      if (!delegate) {
+        return res.status(404).json({ message: "المندوب غير موجود" });
+      }
+
+      // جلب إحصائيات المندوب
+      const stats = await storage.getDelegateStats(id);
+
+      res.json({ ...delegate, stats });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات المندوب", error: error.message });
+    }
+  });
+
+  // POST /api/admin/delegates - إنشاء مندوب جديد
+  app.post("/api/admin/delegates", isAuthenticated, async (req, res) => {
+    try {
+      const { username, password, fullName, nationalId, phone, branch, commissionAmount, status } = req.body;
+
+      // إنشاء حساب مستخدم للمندوب
+      const existingUser = await storage.getUserByUsername(username);
+      if (existingUser) {
+        return res.status(400).json({ message: "اسم المستخدم موجود مسبقاً" });
+      }
+
+      const user = await storage.createUser({
+        username,
+        password,
+        role: 'delegate'
+      });
+
+      // إنشاء بيانات المندوب
+      const delegateData = insertDelegateSchema.parse({
+        userId: user.id,
+        fullName,
+        nationalId,
+        phone,
+        branch,
+        commissionAmount: commissionAmount || 100,
+        status: status || 'active'
+      });
+
+      const delegate = await storage.createDelegate(delegateData);
+      res.status(201).json(delegate);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "بيانات المندوب غير صالحة", errors: error.errors });
+      }
+      res.status(500).json({ message: "خطأ في إنشاء المندوب", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/delegates/:id - تعديل مندوب
+  app.put("/api/admin/delegates/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المندوب غير صالح" });
+      }
+
+      const { fullName, nationalId, phone, branch, commissionAmount, status, password } = req.body;
+
+      // تحديث بيانات المندوب
+      const updateData: any = {};
+      if (fullName !== undefined) updateData.fullName = fullName;
+      if (nationalId !== undefined) updateData.nationalId = nationalId;
+      if (phone !== undefined) updateData.phone = phone;
+      if (branch !== undefined) updateData.branch = branch;
+      if (commissionAmount !== undefined) updateData.commissionAmount = commissionAmount;
+      if (status !== undefined) updateData.status = status;
+
+      const delegate = await storage.updateDelegate(id, updateData);
+      if (!delegate) {
+        return res.status(404).json({ message: "المندوب غير موجود" });
+      }
+
+      // تحديث كلمة المرور إذا تم توفيرها
+      if (password) {
+        await storage.updateUser(delegate.userId, { password });
+      }
+
+      res.json(delegate);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث المندوب", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/delegates/:id - حذف مندوب
+  app.delete("/api/admin/delegates/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المندوب غير صالح" });
+      }
+
+      const delegate = await storage.getDelegateById(id);
+      if (!delegate) {
+        return res.status(404).json({ message: "المندوب غير موجود" });
+      }
+
+      // حذف المندوب (سيحذف المستخدم تلقائياً بسبب cascade)
+      await storage.deleteDelegate(id);
+      // حذف المستخدم المرتبط
+      await storage.deleteUser(delegate.userId);
+
+      res.json({ message: "تم حذف المندوب بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف المندوب", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Admin Pilgrims Management Routes
+  // ============================================
+
+  // GET /api/admin/pilgrims - قائمة المعتمرين
+  app.get("/api/admin/pilgrims", isAuthenticated, async (req, res) => {
+    try {
+      const { delegateId, status } = req.query;
+
+      let pilgrimsList = await storage.getPilgrims();
+
+      // فلترة حسب المندوب
+      if (delegateId) {
+        pilgrimsList = pilgrimsList.filter(p => p.delegateId === parseInt(delegateId as string));
+      }
+
+      // فلترة حسب الحالة
+      if (status) {
+        pilgrimsList = pilgrimsList.filter(p => p.status === status);
+      }
+
+      res.json(pilgrimsList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المعتمرين", error: error.message });
+    }
+  });
+
+  // GET /api/admin/pilgrims/:id - تفاصيل معتمر
+  app.get("/api/admin/pilgrims/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المعتمر غير صالح" });
+      }
+
+      const pilgrim = await storage.getPilgrimById(id);
+      if (!pilgrim) {
+        return res.status(404).json({ message: "المعتمر غير موجود" });
+      }
+
+      // جلب المندوب
+      const delegate = await storage.getDelegateById(pilgrim.delegateId);
+
+      // جلب سجل التعديلات
+      const statusLogs = await storage.getStatusLogsByPilgrimId(id);
+
+      res.json({ ...pilgrim, delegate, statusLogs });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات المعتمر", error: error.message });
+    }
+  });
+
+  // PUT /api/admin/pilgrims/:id - تعديل معتمر (بما فيها الحالة)
+  app.put("/api/admin/pilgrims/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المعتمر غير صالح" });
+      }
+
+      const pilgrim = await storage.getPilgrimById(id);
+      if (!pilgrim) {
+        return res.status(404).json({ message: "المعتمر غير موجود" });
+      }
+
+      const { status, statusReason, ...otherData } = req.body;
+      const user = req.user as User;
+
+      // إذا تم تغيير الحالة
+      if (status && status !== pilgrim.status) {
+        // التحقق من وجود سبب عند الإلغاء أو التعليق
+        if ((status === 'cancelled' || status === 'pending') && !statusReason) {
+          return res.status(400).json({ message: "يجب إدخال سبب الإلغاء أو التعليق" });
+        }
+
+        // تسجيل التغيير في السجل
+        await storage.createStatusLog({
+          pilgrimId: id,
+          oldStatus: pilgrim.status,
+          newStatus: status,
+          reason: statusReason || null,
+          changedBy: user.id
+        });
+
+        // إرسال إشعار للمندوب
+        const statusLabels: Record<string, string> = {
+          confirmed: 'مؤكد',
+          pending: 'معلق',
+          cancelled: 'ملغي'
+        };
+
+        await storage.createDelegateNotification({
+          delegateId: pilgrim.delegateId,
+          type: 'status_change',
+          title: 'تغيير حالة معتمر',
+          message: `تم تغيير حالة المعتمر "${pilgrim.fullName}" من "${statusLabels[pilgrim.status] || pilgrim.status}" إلى "${statusLabels[status] || status}"${statusReason ? `. السبب: ${statusReason}` : ''}`,
+          relatedId: id
+        });
+      }
+
+      // تحديث بيانات المعتمر
+      const updateData = { ...otherData, status, statusReason };
+      const updatedPilgrim = await storage.updatePilgrim(id, updateData);
+
+      res.json(updatedPilgrim);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث المعتمر", error: error.message });
+    }
+  });
+
+  // DELETE /api/admin/pilgrims/:id - حذف معتمر
+  app.delete("/api/admin/pilgrims/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المعتمر غير صالح" });
+      }
+
+      const deleted = await storage.deletePilgrim(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "المعتمر غير موجود" });
+      }
+
+      res.json({ message: "تم حذف المعتمر بنجاح" });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف المعتمر", error: error.message });
+    }
+  });
+
+  // GET /api/admin/pilgrims/:id/logs - سجل تعديلات معتمر
+  app.get("/api/admin/pilgrims/:id/logs", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المعتمر غير صالح" });
+      }
+
+      const logs = await storage.getStatusLogsByPilgrimId(id);
+      res.json(logs);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب سجل التعديلات", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Admin Payments Routes
+  // ============================================
+
+  // GET /api/admin/delegate-payments - قائمة المدفوعات
+  app.get("/api/admin/delegate-payments", isAuthenticated, async (req, res) => {
+    try {
+      const { delegateId } = req.query;
+      const payments = delegateId
+        ? await storage.getDelegatePayments(parseInt(delegateId as string))
+        : await storage.getDelegatePayments();
+      res.json(payments);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المدفوعات", error: error.message });
+    }
+  });
+
+  // POST /api/admin/delegate-payments - تسجيل دفعة جديدة
+  app.post("/api/admin/delegate-payments", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as User;
+      const paymentData = insertDelegatePaymentSchema.parse({
+        ...req.body,
+        createdBy: user.id
+      });
+
+      const payment = await storage.createDelegatePayment(paymentData);
+
+      // إرسال إشعار للمندوب
+      const delegate = await storage.getDelegateById(paymentData.delegateId);
+      if (delegate) {
+        await storage.createDelegateNotification({
+          delegateId: paymentData.delegateId,
+          type: 'payment',
+          title: paymentData.type === 'payment' ? 'تحويل مبلغ' : 'عملية مالية',
+          message: `تم تسجيل عملية ${paymentData.type === 'payment' ? 'تحويل' : paymentData.type === 'deduction' ? 'خصم' : 'عمولة'} بمبلغ ${paymentData.amount} ريال${paymentData.description ? `. ${paymentData.description}` : ''}`,
+          relatedId: payment.id
+        });
+      }
+
+      res.status(201).json(payment);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "بيانات الدفعة غير صالحة", errors: error.errors });
+      }
+      res.status(500).json({ message: "خطأ في تسجيل الدفعة", error: error.message });
+    }
+  });
+
+  // GET /api/admin/delegate-stats/:id - إحصائيات مندوب
+  app.get("/api/admin/delegate-stats/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف المندوب غير صالح" });
+      }
+
+      const stats = await storage.getDelegateStats(id);
+      res.json(stats);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الإحصائيات", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Delegate Panel Routes (للمندوب فقط)
+  // ============================================
+
+  // GET /api/delegate/me - بياناتي
+  app.get("/api/delegate/me", isDelegateAuthenticated, async (req: any, res) => {
+    try {
+      const delegate = req.delegate;
+      const stats = await storage.getDelegateStats(delegate.id);
+      const unreadCount = await storage.getUnreadNotificationsCount(delegate.id);
+
+      res.json({
+        ...delegate,
+        stats,
+        unreadNotifications: unreadCount
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب البيانات", error: error.message });
+    }
+  });
+
+  // GET /api/delegate/pilgrims - معتمريني
+  app.get("/api/delegate/pilgrims", isDelegateAuthenticated, async (req: any, res) => {
+    try {
+      const delegate = req.delegate;
+      const pilgrimsList = await storage.getPilgrimsByDelegateId(delegate.id);
+      res.json(pilgrimsList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المعتمرين", error: error.message });
+    }
+  });
+
+  // POST /api/delegate/pilgrims - تسجيل معتمر جديد
+  app.post("/api/delegate/pilgrims", isDelegateAuthenticated, async (req: any, res) => {
+    try {
+      const delegate = req.delegate;
+
+      const pilgrimData = insertPilgrimSchema.parse({
+        ...req.body,
+        delegateId: delegate.id
+      });
+
+      const pilgrim = await storage.createPilgrim(pilgrimData);
+
+      // إرسال إشعار للمندوب
+      await storage.createDelegateNotification({
+        delegateId: delegate.id,
+        type: 'new_pilgrim',
+        title: 'تسجيل معتمر جديد',
+        message: `تم تسجيل المعتمر "${pilgrim.fullName}" بنجاح`,
+        relatedId: pilgrim.id
+      });
+
+      res.status(201).json(pilgrim);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "بيانات المعتمر غير صالحة", errors: error.errors });
+      }
+      res.status(500).json({ message: "خطأ في تسجيل المعتمر", error: error.message });
+    }
+  });
+
+  // GET /api/delegate/stats - إحصائياتي
+  app.get("/api/delegate/stats", isDelegateAuthenticated, async (req: any, res) => {
+    try {
+      const delegate = req.delegate;
+      const stats = await storage.getDelegateStats(delegate.id);
+      res.json(stats);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الإحصائيات", error: error.message });
+    }
+  });
+
+  // GET /api/delegate/notifications - إشعاراتي
+  app.get("/api/delegate/notifications", isDelegateAuthenticated, async (req: any, res) => {
+    try {
+      const delegate = req.delegate;
+      const notifications = await storage.getDelegateNotifications(delegate.id);
+      res.json(notifications);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الإشعارات", error: error.message });
+    }
+  });
+
+  // PUT /api/delegate/notifications/:id/read - قراءة إشعار
+  app.put("/api/delegate/notifications/:id/read", isDelegateAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "معرف الإشعار غير صالح" });
+      }
+
+      const notification = await storage.markNotificationAsRead(id);
+      if (!notification) {
+        return res.status(404).json({ message: "الإشعار غير موجود" });
+      }
+
+      res.json(notification);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الإشعار", error: error.message });
+    }
+  });
+
+  // GET /api/delegate/payments - مدفوعاتي
+  app.get("/api/delegate/payments", isDelegateAuthenticated, async (req: any, res) => {
+    try {
+      const delegate = req.delegate;
+      const payments = await storage.getDelegatePayments(delegate.id);
+      res.json(payments);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب المدفوعات", error: error.message });
+    }
+  });
+
+  // ============================================
+  // نظام إدارة حركة الباصات وتأجيرها
+  // ============================================
+
+  // Transport Companies APIs
+  app.get("/api/transport-companies", isAuthenticated, async (_req, res) => {
+    try {
+      const companies = await storage.getTransportCompanies();
+      res.json(companies);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب شركات النقل", error: error.message });
+    }
+  });
+
+  app.get("/api/transport-companies/:id", isAuthenticated, async (req, res) => {
+    try {
+      const company = await storage.getTransportCompanyById(parseInt(req.params.id));
+      if (!company) {
+        return res.status(404).json({ message: "الشركة غير موجودة" });
+      }
+      res.json(company);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات الشركة", error: error.message });
+    }
+  });
+
+  app.post("/api/transport-companies", isAuthenticated, async (req, res) => {
+    try {
+      const company = await storage.createTransportCompany(req.body);
+      await storage.createBusAuditLog({
+        entityType: 'company',
+        entityId: company.id,
+        action: 'create',
+        newValue: JSON.stringify(company),
+        userId: req.user?.id,
+      });
+      res.status(201).json(company);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إنشاء الشركة", error: error.message });
+    }
+  });
+
+  app.put("/api/transport-companies/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldCompany = await storage.getTransportCompanyById(id);
+      const company = await storage.updateTransportCompany(id, req.body);
+      if (!company) {
+        return res.status(404).json({ message: "الشركة غير موجودة" });
+      }
+      await storage.createBusAuditLog({
+        entityType: 'company',
+        entityId: id,
+        action: 'update',
+        oldValue: JSON.stringify(oldCompany),
+        newValue: JSON.stringify(company),
+        userId: req.user?.id,
+      });
+      res.json(company);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الشركة", error: error.message });
+    }
+  });
+
+  app.delete("/api/transport-companies/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldCompany = await storage.getTransportCompanyById(id);
+      await storage.deleteTransportCompany(id);
+      await storage.createBusAuditLog({
+        entityType: 'company',
+        entityId: id,
+        action: 'delete',
+        oldValue: JSON.stringify(oldCompany),
+        userId: req.user?.id,
+      });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الشركة", error: error.message });
+    }
+  });
+
+  // Buses APIs
+  app.get("/api/buses", isAuthenticated, async (_req, res) => {
+    try {
+      const busesList = await storage.getBuses();
+      res.json(busesList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الباصات", error: error.message });
+    }
+  });
+
+  app.get("/api/buses/:id", isAuthenticated, async (req, res) => {
+    try {
+      const bus = await storage.getBusById(parseInt(req.params.id));
+      if (!bus) {
+        return res.status(404).json({ message: "الباص غير موجود" });
+      }
+      res.json(bus);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات الباص", error: error.message });
+    }
+  });
+
+  app.post("/api/buses", isAuthenticated, async (req, res) => {
+    try {
+      const bus = await storage.createBus(req.body);
+      await storage.createBusAuditLog({
+        entityType: 'bus',
+        entityId: bus.id,
+        action: 'create',
+        newValue: JSON.stringify(bus),
+        userId: req.user?.id,
+      });
+      res.status(201).json(bus);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إنشاء الباص", error: error.message });
+    }
+  });
+
+  app.put("/api/buses/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldBus = await storage.getBusById(id);
+      const bus = await storage.updateBus(id, req.body);
+      if (!bus) {
+        return res.status(404).json({ message: "الباص غير موجود" });
+      }
+      await storage.createBusAuditLog({
+        entityType: 'bus',
+        entityId: id,
+        action: 'update',
+        oldValue: JSON.stringify(oldBus),
+        newValue: JSON.stringify(bus),
+        userId: req.user?.id,
+      });
+      res.json(bus);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الباص", error: error.message });
+    }
+  });
+
+  app.delete("/api/buses/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldBus = await storage.getBusById(id);
+      await storage.deleteBus(id);
+      await storage.createBusAuditLog({
+        entityType: 'bus',
+        entityId: id,
+        action: 'delete',
+        oldValue: JSON.stringify(oldBus),
+        userId: req.user?.id,
+      });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الباص", error: error.message });
+    }
+  });
+
+  // Drivers APIs
+  app.get("/api/drivers", isAuthenticated, async (_req, res) => {
+    try {
+      const driversList = await storage.getDrivers();
+      res.json(driversList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب السائقين", error: error.message });
+    }
+  });
+
+  app.get("/api/drivers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const driver = await storage.getDriverById(parseInt(req.params.id));
+      if (!driver) {
+        return res.status(404).json({ message: "السائق غير موجود" });
+      }
+      res.json(driver);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات السائق", error: error.message });
+    }
+  });
+
+  app.post("/api/drivers", isAuthenticated, async (req, res) => {
+    try {
+      const driverData = { ...req.body };
+
+      // Hash password if provided
+      if (driverData.password) {
+        const bcrypt = require('bcryptjs');
+        driverData.password = await bcrypt.hash(driverData.password, 10);
+      }
+
+      const driver = await storage.createDriver(driverData);
+      await storage.createBusAuditLog({
+        entityType: 'driver',
+        entityId: driver.id,
+        action: 'create',
+        newValue: JSON.stringify({ ...driver, password: undefined }),
+        userId: req.user?.id,
+      });
+
+      // Don't return password in response
+      const { password: _, ...driverWithoutPassword } = driver as any;
+      res.status(201).json(driverWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إنشاء السائق", error: error.message });
+    }
+  });
+
+  app.put("/api/drivers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldDriver = await storage.getDriverById(id);
+
+      const driverData = { ...req.body };
+
+      // Hash password if provided and not empty, otherwise remove from update
+      if (driverData.password && driverData.password.trim() !== '') {
+        const bcrypt = require('bcryptjs');
+        driverData.password = await bcrypt.hash(driverData.password, 10);
+      } else {
+        // Don't update password if empty
+        delete driverData.password;
+      }
+
+      const driver = await storage.updateDriver(id, driverData);
+      if (!driver) {
+        return res.status(404).json({ message: "السائق غير موجود" });
+      }
+      await storage.createBusAuditLog({
+        entityType: 'driver',
+        entityId: id,
+        action: 'update',
+        oldValue: JSON.stringify({ ...oldDriver, password: undefined }),
+        newValue: JSON.stringify({ ...driver, password: undefined }),
+        userId: req.user?.id,
+      });
+
+      // Don't return password in response
+      const { password: _, ...driverWithoutPassword } = driver as any;
+      res.json(driverWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث السائق", error: error.message });
+    }
+  });
+
+  app.delete("/api/drivers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldDriver = await storage.getDriverById(id);
+      await storage.deleteDriver(id);
+      await storage.createBusAuditLog({
+        entityType: 'driver',
+        entityId: id,
+        action: 'delete',
+        oldValue: JSON.stringify(oldDriver),
+        userId: req.user?.id,
+      });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف السائق", error: error.message });
+    }
+  });
+
+  // Bus Trips APIs
+  app.get("/api/bus-trips", isAuthenticated, async (_req, res) => {
+    try {
+      const tripsList = await storage.getBusTrips();
+      res.json(tripsList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب رحلات الباصات", error: error.message });
+    }
+  });
+
+  app.get("/api/bus-trips/:id", isAuthenticated, async (req, res) => {
+    try {
+      const trip = await storage.getBusTripById(parseInt(req.params.id));
+      if (!trip) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+      res.json(trip);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات الرحلة", error: error.message });
+    }
+  });
+
+  app.post("/api/bus-trips", isAuthenticated, async (req, res) => {
+    try {
+      const trip = await storage.createBusTrip(req.body);
+      await storage.createBusAuditLog({
+        entityType: 'trip',
+        entityId: trip.id,
+        action: 'create',
+        newValue: JSON.stringify(trip),
+        userId: req.user?.id,
+      });
+      res.status(201).json(trip);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إنشاء الرحلة", error: error.message });
+    }
+  });
+
+  app.put("/api/bus-trips/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldTrip = await storage.getBusTripById(id);
+      const trip = await storage.updateBusTrip(id, req.body);
+      if (!trip) {
+        return res.status(404).json({ message: "الرحلة غير موجودة" });
+      }
+      await storage.createBusAuditLog({
+        entityType: 'trip',
+        entityId: id,
+        action: 'update',
+        oldValue: JSON.stringify(oldTrip),
+        newValue: JSON.stringify(trip),
+        userId: req.user?.id,
+      });
+      res.json(trip);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث الرحلة", error: error.message });
+    }
+  });
+
+  app.delete("/api/bus-trips/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldTrip = await storage.getBusTripById(id);
+      await storage.deleteBusTrip(id);
+      await storage.createBusAuditLog({
+        entityType: 'trip',
+        entityId: id,
+        action: 'delete',
+        oldValue: JSON.stringify(oldTrip),
+        userId: req.user?.id,
+      });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف الرحلة", error: error.message });
+    }
+  });
+
+  // Bus Rentals APIs
+  app.get("/api/bus-rentals", isAuthenticated, async (_req, res) => {
+    try {
+      const rentalsList = await storage.getBusRentals();
+      res.json(rentalsList);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب عقود التأجير", error: error.message });
+    }
+  });
+
+  app.get("/api/bus-rentals/:id", isAuthenticated, async (req, res) => {
+    try {
+      const rental = await storage.getBusRentalById(parseInt(req.params.id));
+      if (!rental) {
+        return res.status(404).json({ message: "العقد غير موجود" });
+      }
+      res.json(rental);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب بيانات العقد", error: error.message });
+    }
+  });
+
+  app.post("/api/bus-rentals", isAuthenticated, async (req, res) => {
+    try {
+      const rental = await storage.createBusRental(req.body);
+      await storage.createBusAuditLog({
+        entityType: 'rental',
+        entityId: rental.id,
+        action: 'create',
+        newValue: JSON.stringify(rental),
+        userId: req.user?.id,
+      });
+      res.status(201).json(rental);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إنشاء العقد", error: error.message });
+    }
+  });
+
+  app.put("/api/bus-rentals/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldRental = await storage.getBusRentalById(id);
+      const rental = await storage.updateBusRental(id, req.body);
+      if (!rental) {
+        return res.status(404).json({ message: "العقد غير موجود" });
+      }
+      await storage.createBusAuditLog({
+        entityType: 'rental',
+        entityId: id,
+        action: 'update',
+        oldValue: JSON.stringify(oldRental),
+        newValue: JSON.stringify(rental),
+        userId: req.user?.id,
+      });
+      res.json(rental);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث العقد", error: error.message });
+    }
+  });
+
+  app.delete("/api/bus-rentals/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const oldRental = await storage.getBusRentalById(id);
+      await storage.deleteBusRental(id);
+      await storage.createBusAuditLog({
+        entityType: 'rental',
+        entityId: id,
+        action: 'delete',
+        oldValue: JSON.stringify(oldRental),
+        userId: req.user?.id,
+      });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف العقد", error: error.message });
+    }
+  });
+
+  // Bus Audit Logs API
+  app.get("/api/bus-audit-logs", isAuthenticated, async (req, res) => {
+    try {
+      const { entityType, entityId } = req.query;
+      const logs = await storage.getBusAuditLogs(
+        entityType as string | undefined,
+        entityId ? parseInt(entityId as string) : undefined
+      );
+      res.json(logs);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب سجل التدقيق", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Collection Points API
+  // ============================================
+  app.get("/api/collection-points", isAuthenticated, async (_req, res) => {
+    try {
+      const points = await db.select().from(collectionPoints).orderBy(collectionPoints.orderIndex);
+      res.json(points);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب نقاط التجمع", error: error.message });
+    }
+  });
+
+  app.post("/api/collection-points", isAuthenticated, async (req, res) => {
+    try {
+      const [point] = await db.insert(collectionPoints).values(req.body).$returningId();
+      res.status(201).json({ id: point.id, ...req.body });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في إنشاء نقطة التجمع", error: error.message });
+    }
+  });
+
+  app.put("/api/collection-points/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.update(collectionPoints).set(req.body).where(eq(collectionPoints.id, id));
+      res.json({ id, ...req.body });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث نقطة التجمع", error: error.message });
+    }
+  });
+
+  app.delete("/api/collection-points/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.delete(collectionPoints).where(eq(collectionPoints.id, id));
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في حذف نقطة التجمع", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Driver Alerts API
+  // ============================================
+  app.get("/api/driver-alerts", isAuthenticated, async (_req, res) => {
+    try {
+      const alerts = await db.select().from(driverAlerts).orderBy(desc(driverAlerts.createdAt));
+      res.json(alerts);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب البلاغات", error: error.message });
+    }
+  });
+
+  app.put("/api/driver-alerts/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updateData: any = { ...req.body };
+      if (req.body.status === "resolved" || req.body.status === "rejected") {
+        updateData.resolvedBy = req.user?.id;
+        updateData.resolvedAt = new Date();
+      }
+      await db.update(driverAlerts).set(updateData).where(eq(driverAlerts.id, id));
+      res.json({ id, ...updateData });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في تحديث البلاغ", error: error.message });
+    }
+  });
+
+  // ============================================
+  // Driver Reports API
+  // ============================================
+  app.get("/api/driver-reports/stats", isAuthenticated, async (_req, res) => {
+    try {
+      const [driversResult] = await db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active FROM drivers`);
+      const [tripsResult] = await db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed FROM bus_trips`);
+      const [pointsResult] = await db.execute(sql`SELECT COUNT(*) as total FROM collection_points`);
+      const [alertsResult] = await db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending, SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) as resolved FROM driver_alerts`);
+      const [boardingResult] = await db.execute(sql`SELECT COUNT(*) as total, SUM(CASE WHEN status = 'boarded' THEN 1 ELSE 0 END) as boarded, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) as absent FROM boarding_logs`);
+
+      const drivers = (driversResult as any)[0] || { total: 0, active: 0 };
+      const trips = (tripsResult as any)[0] || { total: 0, completed: 0 };
+      const points = (pointsResult as any)[0] || { total: 0 };
+      const alerts = (alertsResult as any)[0] || { total: 0, pending: 0, resolved: 0 };
+      const boarding = (boardingResult as any)[0] || { total: 0, boarded: 0, absent: 0 };
+
+      res.json({
+        totalDrivers: Number(drivers.total) || 0,
+        activeDrivers: Number(drivers.active) || 0,
+        totalTrips: Number(trips.total) || 0,
+        completedTrips: Number(trips.completed) || 0,
+        totalCollectionPoints: Number(points.total) || 0,
+        totalAlerts: Number(alerts.total) || 0,
+        pendingAlerts: Number(alerts.pending) || 0,
+        resolvedAlerts: Number(alerts.resolved) || 0,
+        totalBoardings: Number(boarding.total) || 0,
+        boardedCount: Number(boarding.boarded) || 0,
+        absentCount: Number(boarding.absent) || 0,
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب الإحصائيات", error: error.message });
+    }
+  });
+
+  app.get("/api/driver-reports/alerts-summary", isAuthenticated, async (_req, res) => {
+    try {
+      const [results] = await db.execute(sql`SELECT alert_type as type, COUNT(*) as count FROM driver_alerts GROUP BY alert_type`);
+      res.json(results || []);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب ملخص البلاغات", error: error.message });
+    }
+  });
+
+  app.get("/api/driver-reports/trips-summary", isAuthenticated, async (_req, res) => {
+    try {
+      const [results] = await db.execute(sql`
+        SELECT 
+          bt.id,
+          b.bus_number as busNumber,
+          bt.departure_date as departureDate,
+          bt.from_location as fromLocation,
+          bt.to_location as toLocation,
+          COALESCE(bt.pilgrims_count, 0) as expectedPassengers,
+          COALESCE((SELECT COUNT(*) FROM boarding_logs bl WHERE bl.bus_trip_id = bt.id AND bl.status = 'boarded'), 0) as actualBoarded,
+          COALESCE((SELECT COUNT(*) FROM boarding_logs bl WHERE bl.bus_trip_id = bt.id AND bl.status = 'absent'), 0) as absentCount
+        FROM bus_trips bt
+        LEFT JOIN buses b ON bt.bus_id = b.id
+        ORDER BY bt.departure_date DESC
+        LIMIT 50
+      `);
+      res.json(results || []);
+    } catch (error: any) {
+      res.status(500).json({ message: "خطأ في جلب ملخص الرحلات", error: error.message });
     }
   });
 

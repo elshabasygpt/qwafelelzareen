@@ -43,26 +43,32 @@ export default function Fleet() {
             </TabsList>
           </div>
 
-          <TabsContent value="all" className="space-y-8">
+          <TabsContent value="all" className="space-y-8 animate-fade-in-up">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {FLEET_DATA.map((bus) => (
-                <FleetCard key={bus.id} bus={bus} />
+              {FLEET_DATA.map((bus, index) => (
+                <div key={bus.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
+                  <FleetCard bus={bus} />
+                </div>
               ))}
             </div>
           </TabsContent>
 
-          <TabsContent value="company" className="space-y-8">
+          <TabsContent value="company" className="space-y-8 animate-fade-in-up">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {companyBuses.map((bus) => (
-                <FleetCard key={bus.id} bus={bus} />
+              {companyBuses.map((bus, index) => (
+                <div key={bus.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
+                  <FleetCard bus={bus} />
+                </div>
               ))}
             </div>
           </TabsContent>
 
-          <TabsContent value="private" className="space-y-8">
+          <TabsContent value="private" className="space-y-8 animate-fade-in-up">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {privateBuses.map((bus) => (
-                <FleetCard key={bus.id} bus={bus} />
+              {privateBuses.map((bus, index) => (
+                <div key={bus.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
+                  <FleetCard bus={bus} />
+                </div>
               ))}
             </div>
           </TabsContent>
@@ -76,9 +82,9 @@ function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
   return (
     <Card className="overflow-hidden border-none shadow-lg hover:shadow-xl transition-all duration-300 group bg-white h-full flex flex-col">
       <div className="relative h-64 overflow-hidden">
-        <img 
-          src={bus.image} 
-          alt={bus.name} 
+        <img
+          src={bus.image}
+          alt={bus.name}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
         />
         <div className="absolute top-4 right-4">
@@ -93,7 +99,7 @@ function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
         <p className="text-muted-foreground text-sm line-clamp-2 mb-4 flex-grow">
           {bus.description}
         </p>
-        
+
         <div className="flex flex-wrap gap-2 mb-6">
           {bus.features.slice(0, 3).map((feature, idx) => (
             <Badge key={idx} variant="outline" className="border-slate-200 text-slate-600">
@@ -120,29 +126,29 @@ function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
               <div className="bg-black relative h-[300px] lg:h-auto flex flex-col justify-center">
                 {bus.videoUrl ? (
                   <div className="aspect-video w-full">
-                    <iframe 
-                      width="100%" 
-                      height="100%" 
-                      src={bus.videoUrl} 
-                      title={bus.name} 
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                    <iframe
+                      width="100%"
+                      height="100%"
+                      src={bus.videoUrl}
+                      title={bus.name}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                       className="border-none"
                     />
                   </div>
                 ) : (
-                  <img 
-                    src={bus.image} 
-                    alt={bus.name} 
+                  <img
+                    src={bus.image}
+                    alt={bus.name}
                     className="w-full h-full object-cover"
                   />
                 )}
-                
+
                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent p-6 pt-12">
-                   <h2 className="text-2xl font-bold font-serif text-white mb-2">{bus.name}</h2>
-                   <Badge className="bg-secondary text-secondary-foreground border-none">
-                     {bus.type === 'company' ? 'تابع للشركة' : 'خاص VIP'}
-                   </Badge>
+                  <h2 className="text-2xl font-bold font-serif text-white mb-2">{bus.name}</h2>
+                  <Badge className="bg-secondary text-secondary-foreground border-none">
+                    {bus.type === 'company' ? 'تابع للشركة' : 'خاص VIP'}
+                  </Badge>
                 </div>
               </div>
 
@@ -150,8 +156,8 @@ function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
               <div className="p-6 lg:p-8 overflow-y-auto bg-white">
                 <div className="flex justify-between items-start mb-6">
                   <div>
-                     <DialogTitle className="text-2xl font-bold text-primary font-serif mb-2">المواصفات والإمكانيات</DialogTitle>
-                     <DialogDescription className="text-muted-foreground">تفاصيل كاملة عن {bus.name} والخدمات المتوفرة</DialogDescription>
+                    <DialogTitle className="text-2xl font-bold text-primary font-serif mb-2">المواصفات والإمكانيات</DialogTitle>
+                    <DialogDescription className="text-muted-foreground">تفاصيل كاملة عن {bus.name} والخدمات المتوفرة</DialogDescription>
                   </div>
                   <DialogClose asChild>
                     <Button variant="ghost" size="icon" className="rounded-full hover:bg-slate-100">
@@ -185,7 +191,7 @@ function FleetCard({ bus }: { bus: typeof FLEET_DATA[0] }) {
                       ))}
                     </div>
                   </div>
-                  
+
                   <div className="bg-primary/5 p-4 rounded-lg border border-primary/10">
                     <h4 className="font-bold text-primary mb-3">خدمات إضافية على المتن:</h4>
                     <div className="flex flex-wrap gap-4 text-muted-foreground">

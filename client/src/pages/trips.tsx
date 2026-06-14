@@ -1,5 +1,6 @@
 import Layout from "@/components/layout";
 import { api } from "@/lib/api";
+import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -24,16 +25,16 @@ function TripCard({ trip }: { trip: any }) {
   });
 
   const hasCityOptions = cityOptions.length > 0;
-  const minPrice = hasCityOptions 
+  const minPrice = hasCityOptions
     ? Math.min(...cityOptions.map((opt: TripCityOption) => parseFloat(opt.price)))
     : parseFloat(trip.price);
 
   return (
     <Card className="overflow-hidden group hover:shadow-xl transition-shadow duration-300 border-none shadow-md flex flex-col h-full">
       <div className="relative h-48 overflow-hidden">
-        <img 
-          src={trip.image} 
-          alt={trip.title} 
+        <img
+          src={trip.image}
+          alt={trip.title}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
         />
         {trip.showPrice && (
@@ -42,7 +43,7 @@ function TripCard({ trip }: { trip: any }) {
           </div>
         )}
       </div>
-      
+
       <CardHeader>
         <div className="flex justify-between items-start">
           <Badge variant="outline" className="mb-2 bg-primary/5 text-primary border-primary/20">
@@ -55,17 +56,17 @@ function TripCard({ trip }: { trip: any }) {
         </div>
         <CardTitle className="font-serif text-xl text-primary">{trip.title}</CardTitle>
       </CardHeader>
-      
+
       <CardContent className="space-y-4 flex-1">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <Calendar className="w-4 h-4 text-secondary" />
-          <span>من {trip.departureDate} إلى {trip.returnDate}</span>
+          <span>من {formatDate(trip.departureDate)} إلى {formatDate(trip.returnDate)}</span>
         </div>
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <Hotel className="w-4 h-4 text-secondary" />
           <span>الفندق: {trip.hotelName}</span>
         </div>
-        
+
         {/* City Options */}
         {hasCityOptions ? (
           <div className="space-y-2">
@@ -75,14 +76,14 @@ function TripCard({ trip }: { trip: any }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {cityOptions.map((option: TripCityOption) => (
-                <div 
+                <div
                   key={option.id}
                   className="inline-flex items-center gap-1 bg-muted px-2 py-1 rounded-md text-xs"
                 >
                   {option.gatheringLocationUrl ? (
-                    <a 
-                      href={option.gatheringLocationUrl} 
-                      target="_blank" 
+                    <a
+                      href={option.gatheringLocationUrl}
+                      target="_blank"
                       rel="noopener noreferrer"
                       className="font-medium text-primary hover:underline flex items-center gap-1"
                     >
@@ -103,14 +104,14 @@ function TripCard({ trip }: { trip: any }) {
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
             <MapPin className="w-4 h-4 text-secondary" />
             <span>الانطلاق من: {
-              trip.departureCity === 'Abha' ? 'أبها' : 
-              trip.departureCity === 'Jazan' ? 'جازان' : 
-              trip.departureCity === 'Khamis Mushait' ? 'خميس مشيط' : trip.departureCity
+              trip.departureCity === 'Abha' ? 'أبها' :
+                trip.departureCity === 'Jazan' ? 'جازان' :
+                  trip.departureCity === 'Khamis Mushait' ? 'خميس مشيط' : trip.departureCity
             }</span>
           </div>
         )}
       </CardContent>
-      
+
       <CardFooter className="pt-4 border-t bg-muted/20">
         <Button asChild className="w-full bg-primary hover:bg-primary/90 text-white gap-2 group-hover:bg-secondary group-hover:text-secondary-foreground transition-colors">
           <Link href={`/booking?tripId=${trip.id}`}>
@@ -125,14 +126,14 @@ function TripCard({ trip }: { trip: any }) {
 
 export default function Trips() {
   const [filterCity, setFilterCity] = useState<string>("all");
-  
+
   const { data: trips, isLoading, error } = useQuery({
     queryKey: ['trips'],
     queryFn: api.trips.getAll,
   });
 
-  const filteredTrips = !trips ? [] : filterCity === "all" 
-    ? trips 
+  const filteredTrips = !trips ? [] : filterCity === "all"
+    ? trips
     : trips.filter(trip => trip.departureCity === filterCity);
 
   if (error) {
@@ -155,7 +156,7 @@ export default function Trips() {
               <h1 className="text-3xl font-bold font-serif text-primary mb-2">رحلاتنا المتاحة</h1>
               <p className="text-muted-foreground">اختر الرحلة التي تناسبك واحجز مقعدك الآن</p>
             </div>
-            
+
             <div className="w-full md:w-64">
               <Select value={filterCity} onValueChange={setFilterCity} disabled={isLoading}>
                 <SelectTrigger className="bg-white">
@@ -179,8 +180,8 @@ export default function Trips() {
           ) : filteredTrips.length === 0 ? (
             <div className="text-center py-20 bg-white rounded-lg shadow-sm">
               <h3 className="text-xl font-bold text-muted-foreground">لا توجد رحلات متاحة حالياً لهذه المدينة</h3>
-              <Button 
-                variant="link" 
+              <Button
+                variant="link"
                 onClick={() => setFilterCity("all")}
                 className="mt-4 text-primary"
               >
@@ -188,9 +189,11 @@ export default function Trips() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredTrips.map((trip) => (
-                <TripCard key={trip.id} trip={trip} />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in-up">
+              {filteredTrips.map((trip, index) => (
+                <div key={trip.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 100}ms` }}>
+                  <TripCard trip={trip} />
+                </div>
               ))}
             </div>
           )}

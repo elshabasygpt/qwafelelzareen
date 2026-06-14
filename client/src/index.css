@@ -28,15 +28,15 @@
   --font-serif: 'Amiri', serif;
   
   --radius: 0.5rem;
+  
+  --shadow-premium: 0 10px 40px -10px rgba(0,0,0,0.1);
+  --shadow-premium-hover: 0 20px 40px -10px rgba(0,0,0,0.2);
 }
 
 :root {
   /* Qawafil Al-Zaireen Theme */
-  /* Gold: #D4AF37 -> HSL(47, 64%, 52%) */
-  /* Dark Blue: #1E3A8A -> HSL(224, 64%, 33%) */
-  
   --background: 0 0% 100%; /* White */
-  --foreground: 224 64% 20%; /* Very Dark Blue for text */
+  --foreground: 224 64% 20%; /* Very Dark Blue */
   
   --card: 0 0% 100%;
   --card-foreground: 224 64% 20%;
@@ -44,16 +44,18 @@
   --popover: 0 0% 100%;
   --popover-foreground: 224 64% 20%;
   
-  --primary: 224 64% 33%; /* Dark Blue */
-  --primary-foreground: 0 0% 100%; /* White */
+  /* Deep Royal Blue */
+  --primary: 224 64% 33%; 
+  --primary-foreground: 0 0% 100%; 
   
-  --secondary: 47 64% 52%; /* Gold */
-  --secondary-foreground: 224 64% 20%; /* Dark Blue Text on Gold */
+  /* Luxury Gold */
+  --secondary: 47 64% 52%; 
+  --secondary-foreground: 224 64% 20%; 
   
   --muted: 210 20% 96%;
   --muted-foreground: 220 10% 45%;
   
-  --accent: 47 64% 95%; /* Very Light Gold for hover/bg */
+  --accent: 47 64% 97%; 
   --accent-foreground: 224 64% 33%;
   
   --destructive: 0 84% 60%;
@@ -63,7 +65,7 @@
   --input: 220 13% 91%;
   --ring: 224 64% 33%;
 
-  --radius: 0.5rem;
+  --radius: 0.75rem; /* Slightly more rounded for modern feel */
 }
 
 .dark {
@@ -76,8 +78,7 @@
   --popover: 224 50% 12%;
   --popover-foreground: 0 0% 98%;
   
-  --primary: 47 64% 52%; /* Gold as primary in dark mode? Or keep Blue? Let's keep Blue but lighter or Gold. Let's switch to Gold for pop. */
-  --primary: 224 64% 45%; /* Lighter Blue */
+  --primary: 224 64% 45%; 
   --primary-foreground: 0 0% 100%;
   
   --secondary: 47 64% 52%;
@@ -108,3 +109,24 @@
     @apply font-serif;
   }
 }
+
+/* Custom Animations */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.6s ease-out forwards;
+}
+
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+

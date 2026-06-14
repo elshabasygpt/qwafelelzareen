@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 type GalleryItem = {
   id: number;
   title: string;
-  type: 'image' | 'video';
+  type: string;
   url: string;
   thumbnail: string | null;
   tripName: string | null;
@@ -126,9 +126,9 @@ function GalleryItemCard({ item }: { item: GalleryItem }) {
       <DialogTrigger asChild>
         <Card className="overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300 group cursor-pointer bg-white" data-testid={`card-gallery-${item.id}`}>
           <div className="relative aspect-[4/3] overflow-hidden">
-            <img 
-              src={item.type === 'video' ? (item.thumbnail || item.url) : item.url} 
-              alt={item.title} 
+            <img
+              src={item.type === 'video' ? (item.thumbnail || item.url) : item.url}
+              alt={item.title}
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
             />
             <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors duration-300 flex items-center justify-center">
@@ -164,11 +164,11 @@ function GalleryItemCard({ item }: { item: GalleryItem }) {
           </CardContent>
         </Card>
       </DialogTrigger>
-      
+
       <DialogContent className={`p-0 bg-black border-none overflow-hidden ${item.type === 'video' ? 'sm:max-w-[900px]' : 'sm:max-w-[90vh] max-h-[90vh]'}`}>
         <div className="relative w-full h-full flex flex-col">
           <div className="absolute top-4 right-4 z-50">
-             <DialogClose asChild>
+            <DialogClose asChild>
               <Button variant="secondary" size="icon" className="rounded-full bg-black/50 hover:bg-black/80 text-white border-none">
                 <X className="w-5 h-5" />
               </Button>
@@ -180,26 +180,26 @@ function GalleryItemCard({ item }: { item: GalleryItem }) {
 
           {item.type === 'video' ? (
             <div className="aspect-video w-full bg-black">
-              <iframe 
-                width="100%" 
-                height="100%" 
-                src={item.url} 
-                title={item.title} 
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+              <iframe
+                width="100%"
+                height="100%"
+                src={item.url}
+                title={item.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 className="border-none"
               />
             </div>
           ) : (
             <div className="flex items-center justify-center bg-black h-full max-h-[85vh]">
-              <img 
-                src={item.url} 
-                alt={item.title} 
+              <img
+                src={item.url}
+                alt={item.title}
                 className="max-w-full max-h-full object-contain"
               />
             </div>
           )}
-          
+
           <div className="bg-black/90 text-white p-4">
             <h3 className="text-xl font-bold font-serif mb-1">{item.title}</h3>
             {(item.tripName || item.date) && (

@@ -10,6 +10,7 @@ import { GallerySection } from "@/components/home/gallery-section";
 import { TestimonialsSection } from "@/components/home/testimonials-section";
 import { FleetSection } from "@/components/home/fleet-section";
 import { HotelsSection } from "@/components/home/hotels-section";
+import { BlogSection } from "@/components/home/blog-section";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -79,43 +80,64 @@ export default function Home() {
     queryFn: api.companyInfo.get,
   });
 
-  const services = servicesData && servicesData.length > 0 
-    ? servicesData.sort((a, b) => a.order - b.order) 
+  const services = servicesData && servicesData.length > 0
+    ? servicesData.sort((a, b) => a.order - b.order)
     : defaultServices;
 
-  const whyChooseUs = whyChooseUsData && whyChooseUsData.length > 0 
-    ? whyChooseUsData.sort((a, b) => a.order - b.order) 
+  const whyChooseUs = whyChooseUsData && whyChooseUsData.length > 0
+    ? whyChooseUsData.sort((a, b) => a.order - b.order)
     : defaultWhyChooseUs;
+
+  const { data: heroData } = useQuery({
+    queryKey: ['hero', 'home'],
+    queryFn: () => api.heroSections.getActive('home'),
+  });
+
+  // Default hero content for fallback
+  const defaultHero = {
+    title: "مؤسسة قوافل الزائرين",
+    subtitle: "رحلتك إلى بيت الله الحرام تبدأ من هنا. خدمة متميزة، راحة تامة، وأسعار منافسة.",
+    primaryButtonText: "استعرض الرحلات",
+    primaryButtonLink: "/trips",
+    secondaryButtonText: "خدماتنا",
+    secondaryButtonLink: "#services",
+  };
+
+  const hero = heroData || defaultHero;
 
   return (
     <Layout>
       {/* Hero Section */}
       <section className="relative h-[600px] w-full overflow-hidden">
-        <div 
+        <div
           className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${heroImage})` }}
+          style={{ backgroundImage: `url(${hero.backgroundImage || heroImage})` }}
         >
           <div className="absolute inset-0 bg-primary/40 backdrop-blur-[2px]" />
         </div>
-        
+
         <div className="relative container mx-auto px-4 h-full flex flex-col justify-center items-center text-center text-white z-10">
           <h1 className="text-5xl md:text-7xl font-bold font-serif mb-6 animate-in fade-in slide-in-from-bottom-8 duration-700 text-secondary drop-shadow-lg">
-            مؤسسة قوافل الزائرين
+            {hero.title}
           </h1>
           <p className="text-xl md:text-2xl mb-8 max-w-2xl text-white/90 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
-            رحلتك إلى بيت الله الحرام تبدأ من هنا. خدمة متميزة، راحة تامة، وأسعار منافسة.
+            {hero.subtitle}
           </p>
           <div className="flex gap-4 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300">
-            <Button asChild size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 text-lg px-8 py-6 rounded-full shadow-xl">
-              <Link href="/trips">
-                استعرض الرحلات
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary text-lg px-8 py-6 rounded-full shadow-xl">
-              <a href="#services">
-                خدماتنا
-              </a>
-            </Button>
+            {hero.primaryButtonText && (
+              <Button asChild size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 text-lg px-8 py-6 rounded-full shadow-xl">
+                <Link href={hero.primaryButtonLink || "/trips"}>
+                  {hero.primaryButtonText}
+                </Link>
+              </Button>
+            )}
+            {hero.secondaryButtonText && (
+              <Button asChild size="lg" variant="outline" className="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary text-lg px-8 py-6 rounded-full shadow-xl">
+                <a href={hero.secondaryButtonLink || "#services"}>
+                  {hero.secondaryButtonText}
+                </a>
+              </Button>
+            )}
           </div>
         </div>
       </section>
@@ -126,19 +148,20 @@ export default function Home() {
       {/* Services Section */}
       <section id="services" className="py-20 bg-muted/30">
         <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
+          <div className="text-center mb-16 animate-fade-in-up">
             <h2 className="text-4xl font-bold font-serif text-primary mb-4">خدماتنا المتميزة</h2>
             <div className="h-1 w-24 bg-secondary mx-auto rounded-full" />
             <p className="mt-4 text-muted-foreground text-lg">نقدم باقة متكاملة من الخدمات لضمان راحتكم</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {services.map((service) => (
-              <ServiceCard 
+            {services.map((service, index) => (
+              <ServiceCard
                 key={service.id}
                 icon={getIconComponent(service.icon)}
                 title={service.title}
                 description={service.description}
+                delay={index * 100}
               />
             ))}
           </div>
@@ -155,20 +178,20 @@ export default function Home() {
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div className="relative h-[400px] rounded-2xl overflow-hidden shadow-2xl">
-              <img 
-                src={(companyInfo as any)?.whyChooseUsImage || "https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&q=80"} 
-                alt="Why choose us" 
-                className="w-full h-full object-cover"
+            <div className="relative h-[400px] rounded-2xl overflow-hidden shadow-2xl animate-fade-in-up">
+              <img
+                src={(companyInfo as any)?.whyChooseUsImage || "https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&q=80"}
+                alt="Why choose us"
+                className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
               />
               <div className="absolute inset-0 bg-primary/20" />
             </div>
-            
-            <div>
+
+            <div className="animate-fade-in-up delay-200">
               <h2 className="text-4xl font-bold font-serif text-primary mb-6">لماذا تختار قوافل الزائرين؟</h2>
               <div className="space-y-6">
                 {whyChooseUs.map((item) => (
-                  <FeatureItem 
+                  <FeatureItem
                     key={item.id}
                     icon={getSmallIconComponent(item.icon)}
                     title={item.title}
@@ -176,7 +199,7 @@ export default function Home() {
                   />
                 ))}
               </div>
-              
+
               <div className="mt-8">
                 <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
                   <Link href="/trips">
@@ -192,6 +215,9 @@ export default function Home() {
       {/* Gallery Section - NEW */}
       <GallerySection />
 
+      {/* Blog Section - NEW */}
+      <BlogSection />
+
       {/* Partners Section - NEW */}
       <PartnersSection />
 
@@ -202,11 +228,14 @@ export default function Home() {
   );
 }
 
-function ServiceCard({ icon, title, description }: { icon: React.ReactNode, title: string, description: string }) {
+function ServiceCard({ icon, title, description, delay = 0 }: { icon: React.ReactNode, title: string, description: string, delay?: number }) {
   return (
-    <Card className="border-none shadow-lg hover:shadow-xl transition-shadow duration-300 bg-white group">
+    <Card
+      className="border-none shadow-lg hover:shadow-2xl transition-all duration-300 bg-white group hover:-translate-y-2 animate-fade-in-up"
+      style={{ animationDelay: `${delay}ms` }}
+    >
       <CardContent className="p-8 text-center flex flex-col items-center">
-        <div className="w-20 h-20 rounded-full bg-primary/5 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-secondary transition-colors duration-300 mb-6">
+        <div className="w-20 h-20 rounded-full bg-primary/5 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-secondary transition-colors duration-300 mb-6 shadow-md group-hover:shadow-lg transform group-hover:scale-110">
           {icon}
         </div>
         <h3 className="text-2xl font-bold font-serif text-primary mb-4">{title}</h3>
@@ -220,7 +249,7 @@ function ServiceCard({ icon, title, description }: { icon: React.ReactNode, titl
 
 function FeatureItem({ icon, title, description }: { icon: React.ReactNode, title: string, description: string }) {
   return (
-    <div className="flex items-start gap-4">
+    <div className="flex items-start gap-4 p-4 rounded-xl hover:bg-muted/30 transition-colors duration-300">
       <div className="mt-1 w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center flex-shrink-0">
         {icon}
       </div>

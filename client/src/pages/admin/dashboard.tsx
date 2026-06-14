@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { api } from "@/lib/api";
+import { formatDate } from "@/lib/utils";
+import { getDetailedErrorMessage, validateRequiredFields, validateNumber } from "@/utils/error-messages";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,27 +16,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Bus, LogOut, PlusCircle, Loader2, Trash2, Pencil, Mail, MapPin, Calendar, Users, Hotel, DollarSign, Upload, Link, Clock, Settings, Star, Image, Download, Eye, EyeOff, Building2, Phone, Mail as MailIcon, ShieldCheck, Wrench } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { DatePicker } from "@/components/ui/date-picker";
+import { format } from "date-fns";
 
-type Trip = {
-  id: number;
-  title: string;
-  departureDate: string;
-  returnDate: string;
-  departureCity: string;
-  hotelName: string;
-  price: string;
-  capacity: number;
-  image: string;
-  secondaryImage: string | null;
-  daysCount: number;
-  gatheringLocationUrl: string | null;
-  hotelLocationUrl: string | null;
-  showPrice: boolean;
-  privateSingleRoomPrice: string | null;
-  privateDoubleRoomPrice: string | null;
-  privateTripleRoomPrice: string | null;
-  madinahVisitPrice: string | null;
-};
+import { type Trip } from "@/lib/api";
 
 type TripFeature = {
   id: number;
@@ -154,7 +139,7 @@ export default function AdminDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   const [tripForm, setTripForm] = useState({
     title: "",
     departureDate: "",
@@ -197,7 +182,7 @@ export default function AdminDashboard() {
   const [departureCityName, setDepartureCityName] = useState("");
   const [editingCity, setEditingCity] = useState<{ id: number; name: string } | null>(null);
   const [deletingCityId, setDeletingCityId] = useState<number | null>(null);
-  
+
   // Fleet state
   const [fleetForm, setFleetForm] = useState({
     name: "",
@@ -412,7 +397,7 @@ export default function AdminDashboard() {
   const handleAboutImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     setUploadingAboutImage(true);
     try {
       const formData = new FormData();
@@ -436,7 +421,7 @@ export default function AdminDashboard() {
   const handleWhyChooseUsImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     setUploadingWhyChooseUsImage(true);
     try {
       const formData = new FormData();
@@ -465,7 +450,11 @@ export default function AdminDashboard() {
       toast({ title: "تم تحديث حالة القراءة" });
     },
     onError: (error: Error) => {
-      toast({ title: "خطأ في تحديث الحالة", description: error.message, variant: "destructive" });
+      toast({
+        title: "خطأ في تحديث الحالة",
+        description: getErrorMessage(error, "تحديث حالة الرسالة"),
+        variant: "destructive"
+      });
     },
   });
 
@@ -476,7 +465,11 @@ export default function AdminDashboard() {
       toast({ title: "تم تحديث بيانات الشركة بنجاح" });
     },
     onError: (error: Error) => {
-      toast({ title: "خطأ في تحديث البيانات", description: error.message, variant: "destructive" });
+      toast({
+        title: "خطأ في تحديث البيانات",
+        description: getErrorMessage(error, "تحديث بيانات الشركة"),
+        variant: "destructive"
+      });
     },
   });
 
@@ -545,10 +538,10 @@ export default function AdminDashboard() {
       }
       if (newTripCities.length > 0) {
         for (const city of newTripCities) {
-          await api.tripCityOptions.create(trip.id, { 
-            cityName: city.cityName, 
-            gatheringLocationUrl: city.gatheringLocationUrl || undefined, 
-            price: city.price 
+          await api.tripCityOptions.create(trip.id, {
+            cityName: city.cityName,
+            gatheringLocationUrl: city.gatheringLocationUrl || undefined,
+            price: city.price
           });
         }
       }
@@ -563,20 +556,26 @@ export default function AdminDashboard() {
       setShowPriceForm(true);
     },
     onError: (error: Error) => {
-      toast({ title: "خطأ في إضافة الرحلة", description: error.message, variant: "destructive" });
+      // الخادم يرجع الرسالة الكاملة مع تفاصيل الحقول المفقودة
+      console.error("Trip creation error:", error); // Debug
+      toast({
+        title: "خطأ في إضافة الرحلة",
+        description: getErrorMessage(error, "إضافة الرحلة"),
+        variant: "destructive"
+      });
     },
   });
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     if (isEdit) {
       setUploadingEditImage(true);
     } else {
       setUploadingImage(true);
     }
-    
+
     try {
       const result = await api.upload(file);
       if (isEdit && editingTrip) {
@@ -599,7 +598,7 @@ export default function AdminDashboard() {
   const handleFeatureIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     setUploadingFeatureIcon(true);
     try {
       const result = await api.upload(file);
@@ -646,10 +645,10 @@ export default function AdminDashboard() {
       toast({ title: "يرجى إدخال اسم المدينة والسعر", variant: "destructive" });
       return;
     }
-    setNewTripCities([...newTripCities, { 
-      cityName: newCityName.trim(), 
-      gatheringLocationUrl: newCityGatheringUrl, 
-      price: newCityPrice 
+    setNewTripCities([...newTripCities, {
+      cityName: newCityName.trim(),
+      gatheringLocationUrl: newCityGatheringUrl,
+      price: newCityPrice
     }]);
     setNewCityName("");
     setNewCityGatheringUrl("");
@@ -668,7 +667,11 @@ export default function AdminDashboard() {
       setEditingTrip(null);
     },
     onError: (error: Error) => {
-      toast({ title: "خطأ في تحديث الرحلة", description: error.message, variant: "destructive" });
+      toast({
+        title: "خطأ في تحديث الرحلة",
+        description: getErrorMessage(error, "تحديث الرحلة"),
+        variant: "destructive"
+      });
     },
   });
 
@@ -1069,14 +1072,14 @@ export default function AdminDashboard() {
       toast({ title: "لا توجد رسائل للتصدير", variant: "destructive" });
       return;
     }
-    
+
     const csvHeader = "الاسم,البريد الإلكتروني,الهاتف,الموضوع,الرسالة,التاريخ,الحالة\n";
     const csvContent = filteredContacts.map((contact: Contact) => {
-      const date = new Date(contact.createdAt).toLocaleDateString('ar-SA');
+      const date = formatDate(contact.createdAt);
       const status = contact.isRead ? "مقروءة" : "غير مقروءة";
       return `"${contact.fullName}","${contact.email}","${contact.phone}","${contact.subject}","${contact.message.replace(/"/g, '""')}","${date}","${status}"`;
     }).join('\n');
-    
+
     const blob = new Blob(['\uFEFF' + csvHeader + csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -1085,9 +1088,67 @@ export default function AdminDashboard() {
     toast({ title: "تم تصدير الرسائل بنجاح" });
   };
 
+  // Validation helper functions with detailed error messages
+  const validateTripForm = () => {
+    const fieldLabels: Record<string, string> = {
+      title: "عنوان الرحلة",
+      departureDate: "تاريخ المغادرة",
+      returnDate: "تاريخ العودة",
+      departureCity: "مدينة المغادرة",
+      hotelName: "اسم الفندق",
+      price: "السعر",
+      capacity: "السعة",
+      daysCount: "عدد الأيام",
+    };
+
+    const missingFields: string[] = [];
+
+    if (!tripForm.title) missingFields.push(fieldLabels.title);
+    if (!tripForm.departureDate) missingFields.push(fieldLabels.departureDate);
+    if (!tripForm.returnDate) missingFields.push(fieldLabels.returnDate);
+    if (!tripForm.departureCity) missingFields.push(fieldLabels.departureCity);
+    if (!tripForm.hotelName) missingFields.push(fieldLabels.hotelName);
+    if (!tripForm.price) missingFields.push(fieldLabels.price);
+    if (!tripForm.capacity) missingFields.push(fieldLabels.capacity);
+    if (!tripForm.daysCount) missingFields.push(fieldLabels.daysCount);
+
+    if (missingFields.length > 0) {
+      return {
+        isValid: false,
+        message: `الحقول المطلوبة التالية لم تُملأ:\n• ${missingFields.join("\n• ")}`,
+      };
+    }
+
+    // Validate price and capacity are numbers
+    if (isNaN(parseFloat(tripForm.price))) {
+      return {
+        isValid: false,
+        message: "السعر يجب أن يكون رقماً صحيحاً",
+      };
+    }
+
+    if (isNaN(parseInt(tripForm.capacity))) {
+      return {
+        isValid: false,
+        message: "السعة يجب أن تكون رقماً صحيحاً",
+      };
+    }
+
+    return { isValid: true, message: "" };
+  };
+
+  const getErrorMessage = (error: Error, context: string): string => {
+    return getDetailedErrorMessage(error, context);
+  };
+
   const handleCreateTrip = () => {
-    if (!tripForm.title || !tripForm.departureDate || !tripForm.returnDate || !tripForm.departureCity || !tripForm.hotelName || !tripForm.price || !tripForm.capacity || !tripForm.daysCount) {
-      toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+    const validation = validateTripForm();
+    if (!validation.isValid) {
+      toast({
+        title: "خطأ في النموذج",
+        description: validation.message,
+        variant: "destructive"
+      });
       return;
     }
     createTripMutation.mutate({
@@ -1096,18 +1157,18 @@ export default function AdminDashboard() {
       returnDate: tripForm.returnDate,
       departureCity: tripForm.departureCity,
       hotelName: tripForm.hotelName,
-      price: tripForm.price,
+      price: parseFloat(tripForm.price),
       capacity: parseInt(tripForm.capacity),
       image: tripForm.image || "/placeholder-trip.jpg",
       secondaryImage: tripForm.secondaryImage || undefined,
       daysCount: parseInt(tripForm.daysCount),
       gatheringLocationUrl: tripForm.gatheringLocationUrl || undefined,
       hotelLocationUrl: tripForm.hotelLocationUrl || undefined,
-      showPrice: showPriceForm,
-      privateSingleRoomPrice: tripForm.privateSingleRoomPrice || undefined,
-      privateDoubleRoomPrice: tripForm.privateDoubleRoomPrice || undefined,
-      privateTripleRoomPrice: tripForm.privateTripleRoomPrice || undefined,
-      madinahVisitPrice: tripForm.madinahVisitPrice || undefined,
+      showPrice: showPriceForm ? 1 : 0,
+      privateSingleRoomPrice: tripForm.privateSingleRoomPrice ? parseFloat(tripForm.privateSingleRoomPrice) : undefined,
+      privateDoubleRoomPrice: tripForm.privateDoubleRoomPrice ? parseFloat(tripForm.privateDoubleRoomPrice) : undefined,
+      privateTripleRoomPrice: tripForm.privateTripleRoomPrice ? parseFloat(tripForm.privateTripleRoomPrice) : undefined,
+      madinahVisitPrice: tripForm.madinahVisitPrice ? parseFloat(tripForm.madinahVisitPrice) : undefined,
     });
   };
 
@@ -1121,18 +1182,18 @@ export default function AdminDashboard() {
         returnDate: editingTrip.returnDate,
         departureCity: editingTrip.departureCity,
         hotelName: editingTrip.hotelName,
-        price: editingTrip.price,
-        capacity: editingTrip.capacity,
+        price: parseFloat(String(editingTrip.price)),
+        capacity: parseInt(String(editingTrip.capacity)),
         image: editingTrip.image,
         secondaryImage: editingTrip.secondaryImage,
-        daysCount: editingTrip.daysCount,
+        daysCount: parseInt(String(editingTrip.daysCount)),
         gatheringLocationUrl: editingTrip.gatheringLocationUrl,
         hotelLocationUrl: editingTrip.hotelLocationUrl,
-        showPrice: editingTrip.showPrice,
-        privateSingleRoomPrice: editingTrip.privateSingleRoomPrice,
-        privateDoubleRoomPrice: editingTrip.privateDoubleRoomPrice,
-        privateTripleRoomPrice: editingTrip.privateTripleRoomPrice,
-        madinahVisitPrice: editingTrip.madinahVisitPrice,
+        showPrice: Number(editingTrip.showPrice) === 1 ? 1 : 0,
+        privateSingleRoomPrice: editingTrip.privateSingleRoomPrice ? parseFloat(String(editingTrip.privateSingleRoomPrice)) : null,
+        privateDoubleRoomPrice: editingTrip.privateDoubleRoomPrice ? parseFloat(String(editingTrip.privateDoubleRoomPrice)) : null,
+        privateTripleRoomPrice: editingTrip.privateTripleRoomPrice ? parseFloat(String(editingTrip.privateTripleRoomPrice)) : null,
+        madinahVisitPrice: editingTrip.madinahVisitPrice ? parseFloat(String(editingTrip.madinahVisitPrice)) : null,
       },
     });
   };
@@ -1165,13 +1226,13 @@ export default function AdminDashboard() {
   const handleHotelImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     if (isEdit) {
       setUploadingEditHotelImage(true);
     } else {
       setUploadingHotelImage(true);
     }
-    
+
     try {
       const result = await api.upload(file);
       if (isEdit && editingHotel) {
@@ -1257,7 +1318,7 @@ export default function AdminDashboard() {
   const handleGalleryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    
+
     if (isEdit) {
       const file = files[0];
       setUploadingEditGalleryImage(true);
@@ -1297,8 +1358,8 @@ export default function AdminDashboard() {
       toast({ title: "يرجى إدخال رابط الفيديو", variant: "destructive" });
       return;
     }
-    setPendingGalleryVideos([...pendingGalleryVideos, { 
-      url: newVideoUrl.trim(), 
+    setPendingGalleryVideos([...pendingGalleryVideos, {
+      url: newVideoUrl.trim(),
       title: newVideoTitle.trim() || `فيديو ${pendingGalleryVideos.length + 1}`,
       thumbnail: ""
     }]);
@@ -1318,13 +1379,13 @@ export default function AdminDashboard() {
   const handleGalleryThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     if (isEdit) {
       setUploadingEditGalleryThumbnail(true);
     } else {
       setUploadingGalleryThumbnail(true);
     }
-    
+
     try {
       const result = await api.upload(file);
       if (isEdit && editingGallery) {
@@ -1350,21 +1411,21 @@ export default function AdminDashboard() {
       toast({ title: "يرجى إضافة صور أو فيديوهات أولاً", variant: "destructive" });
       return;
     }
-    
+
     const hasEmptyImageTitle = pendingGalleryImages.some(img => !img.title.trim());
     const hasEmptyVideoTitle = pendingGalleryVideos.some(vid => !vid.title.trim());
     const hasEmptyVideoUrl = pendingGalleryVideos.some(vid => !vid.url.trim());
-    
+
     if (hasEmptyImageTitle || hasEmptyVideoTitle) {
       toast({ title: "يرجى ملء جميع العناوين", variant: "destructive" });
       return;
     }
-    
+
     if (hasEmptyVideoUrl) {
       toast({ title: "يرجى ملء جميع روابط الفيديو", variant: "destructive" });
       return;
     }
-    
+
     setCreatingBatchGallery(true);
     try {
       for (const image of pendingGalleryImages) {
@@ -1376,7 +1437,7 @@ export default function AdminDashboard() {
           date: galleryForm.date || undefined,
         });
       }
-      
+
       for (const video of pendingGalleryVideos) {
         await api.gallery.create({
           title: video.title,
@@ -1387,7 +1448,7 @@ export default function AdminDashboard() {
           date: galleryForm.date || undefined,
         });
       }
-      
+
       queryClient.invalidateQueries({ queryKey: ['gallery'] });
       toast({ title: `تمت إضافة ${totalItems} عنصر للمعرض بنجاح` });
       setPendingGalleryImages([]);
@@ -1418,13 +1479,13 @@ export default function AdminDashboard() {
   const handleFleetImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     if (isEdit) {
       setUploadingEditFleetImage(true);
     } else {
       setUploadingFleetImage(true);
     }
-    
+
     try {
       const result = await api.upload(file);
       if (isEdit && editingFleet) {
@@ -1526,13 +1587,13 @@ export default function AdminDashboard() {
   const handleSecondaryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     if (isEdit) {
       setUploadingEditSecondaryImage(true);
     } else {
       setUploadingSecondaryImage(true);
     }
-    
+
     try {
       const result = await api.upload(file);
       if (isEdit && editingTrip) {
@@ -1555,7 +1616,7 @@ export default function AdminDashboard() {
   const handleNewFeatureIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     setUploadingNewFeatureIcon(true);
     try {
       const result = await api.upload(file);
@@ -1632,8 +1693,8 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label>عنوان الرحلة</Label>
-                    <Input 
-                      placeholder="مثال: رحلة مكة المكرمة - نهاية الأسبوع" 
+                    <Input
+                      placeholder="مثال: رحلة مكة المكرمة - نهاية الأسبوع"
                       value={tripForm.title}
                       onChange={(e) => setTripForm({ ...tripForm, title: e.target.value })}
                       data-testid="input-trip-title"
@@ -1641,26 +1702,25 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>تاريخ المغادرة</Label>
-                    <Input 
-                      type="date" 
-                      value={tripForm.departureDate}
-                      onChange={(e) => setTripForm({ ...tripForm, departureDate: e.target.value })}
-                      data-testid="input-trip-departure-date"
+                    <DatePicker
+                      value={tripForm.departureDate ? new Date(tripForm.departureDate.split('/').reverse().join('-')) : undefined}
+                      onChange={(date) => setTripForm({ ...tripForm, departureDate: date ? format(date, "yyyy/MM/dd") : "" })}
+                      placeholder="dd/mm/yyyy"
                     />
                   </div>
+
                   <div className="space-y-2">
                     <Label>تاريخ العودة</Label>
-                    <Input 
-                      type="date" 
-                      value={tripForm.returnDate}
-                      onChange={(e) => setTripForm({ ...tripForm, returnDate: e.target.value })}
-                      data-testid="input-trip-return-date"
+                    <DatePicker
+                      value={tripForm.returnDate ? new Date(tripForm.returnDate.split('/').reverse().join('-')) : undefined}
+                      onChange={(date) => setTripForm({ ...tripForm, returnDate: date ? format(date, "yyyy/MM/dd") : "" })}
+                      placeholder="dd/mm/yyyy"
                     />
                   </div>
                   <div className="space-y-2">
                     <Label>مدينة المغادرة</Label>
-                    <Select 
-                      value={tripForm.departureCity} 
+                    <Select
+                      value={tripForm.departureCity}
                       onValueChange={(val) => setTripForm({ ...tripForm, departureCity: val })}
                     >
                       <SelectTrigger data-testid="select-trip-city">
@@ -1679,8 +1739,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>اسم الفندق</Label>
-                    <Input 
-                      placeholder="اسم الفندق" 
+                    <Input
+                      placeholder="اسم الفندق"
                       value={tripForm.hotelName}
                       onChange={(e) => setTripForm({ ...tripForm, hotelName: e.target.value })}
                       data-testid="input-trip-hotel"
@@ -1688,9 +1748,9 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>السعر (ر.س)</Label>
-                    <Input 
-                      type="number" 
-                      placeholder="0.00" 
+                    <Input
+                      type="number"
+                      placeholder="0.00"
                       value={tripForm.price}
                       onChange={(e) => setTripForm({ ...tripForm, price: e.target.value })}
                       data-testid="input-trip-price"
@@ -1698,9 +1758,9 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>العدد المتاح</Label>
-                    <Input 
-                      type="number" 
-                      placeholder="50" 
+                    <Input
+                      type="number"
+                      placeholder="50"
                       value={tripForm.capacity}
                       onChange={(e) => setTripForm({ ...tripForm, capacity: e.target.value })}
                       data-testid="input-trip-capacity"
@@ -1708,9 +1768,9 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>عدد الأيام</Label>
-                    <Input 
-                      type="number" 
-                      placeholder="3" 
+                    <Input
+                      type="number"
+                      placeholder="3"
                       value={tripForm.daysCount}
                       onChange={(e) => setTripForm({ ...tripForm, daysCount: e.target.value })}
                       data-testid="input-trip-days"
@@ -1720,9 +1780,9 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>رابط موقع التجمع (Google Maps)</Label>
-                    <Input 
-                      type="url" 
-                      placeholder="https://maps.google.com/..." 
+                    <Input
+                      type="url"
+                      placeholder="https://maps.google.com/..."
                       value={tripForm.gatheringLocationUrl}
                       onChange={(e) => setTripForm({ ...tripForm, gatheringLocationUrl: e.target.value })}
                       data-testid="input-trip-gathering-location"
@@ -1730,9 +1790,9 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>رابط موقع الفندق (Google Maps)</Label>
-                    <Input 
-                      type="url" 
-                      placeholder="https://maps.google.com/..." 
+                    <Input
+                      type="url"
+                      placeholder="https://maps.google.com/..."
                       value={tripForm.hotelLocationUrl}
                       onChange={(e) => setTripForm({ ...tripForm, hotelLocationUrl: e.target.value })}
                       data-testid="input-trip-hotel-location"
@@ -1743,8 +1803,8 @@ export default function AdminDashboard() {
                   <div className="space-y-2">
                     <Label>الصورة الرئيسية (البارزة)</Label>
                     <div className="flex items-center gap-4">
-                      <Input 
-                        type="file" 
+                      <Input
+                        type="file"
                         accept="image/*"
                         onChange={(e) => handleImageUpload(e)}
                         disabled={uploadingImage}
@@ -1760,8 +1820,8 @@ export default function AdminDashboard() {
                   <div className="space-y-2">
                     <Label>الصورة الإضافية للعرض</Label>
                     <div className="flex items-center gap-4">
-                      <Input 
-                        type="file" 
+                      <Input
+                        type="file"
                         accept="image/*"
                         onChange={(e) => handleSecondaryImageUpload(e)}
                         disabled={uploadingSecondaryImage}
@@ -1794,9 +1854,9 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="space-y-2">
                       <Label>غرفة فردية خاصة (ر.س)</Label>
-                      <Input 
+                      <Input
                         type="number"
-                        placeholder="مثال: 1000" 
+                        placeholder="مثال: 1000"
                         value={tripForm.privateSingleRoomPrice}
                         onChange={(e) => setTripForm({ ...tripForm, privateSingleRoomPrice: e.target.value })}
                         data-testid="input-trip-single-room-price"
@@ -1804,9 +1864,9 @@ export default function AdminDashboard() {
                     </div>
                     <div className="space-y-2">
                       <Label>غرفة ثنائية خاصة (ر.س)</Label>
-                      <Input 
+                      <Input
                         type="number"
-                        placeholder="مثال: 800" 
+                        placeholder="مثال: 800"
                         value={tripForm.privateDoubleRoomPrice}
                         onChange={(e) => setTripForm({ ...tripForm, privateDoubleRoomPrice: e.target.value })}
                         data-testid="input-trip-double-room-price"
@@ -1814,9 +1874,9 @@ export default function AdminDashboard() {
                     </div>
                     <div className="space-y-2">
                       <Label>غرفة ثلاثية خاصة (ر.س)</Label>
-                      <Input 
+                      <Input
                         type="number"
-                        placeholder="مثال: 700" 
+                        placeholder="مثال: 700"
                         value={tripForm.privateTripleRoomPrice}
                         onChange={(e) => setTripForm({ ...tripForm, privateTripleRoomPrice: e.target.value })}
                         data-testid="input-trip-triple-room-price"
@@ -1830,9 +1890,9 @@ export default function AdminDashboard() {
                   <p className="text-sm text-muted-foreground">حدد السعر الإضافي لخيار زيارة المدينة المنورة (اختياري)</p>
                   <div className="space-y-2">
                     <Label>رسوم زيارة المدينة (ر.س)</Label>
-                    <Input 
+                    <Input
                       type="number"
-                      placeholder="مثال: 300" 
+                      placeholder="مثال: 300"
                       value={tripForm.madinahVisitPrice}
                       onChange={(e) => setTripForm({ ...tripForm, madinahVisitPrice: e.target.value })}
                       data-testid="input-trip-madinah-visit-price"
@@ -1850,8 +1910,8 @@ export default function AdminDashboard() {
                         <MapPin className="w-4 h-4 text-primary" />
                         <span className="font-medium">{city.cityName}</span>
                         <span className="text-sm text-muted-foreground">- {city.price} ر.س</span>
-                        <button 
-                          type="button" 
+                        <button
+                          type="button"
                           onClick={() => handleRemoveNewTripCity(index)}
                           className="text-destructive hover:text-destructive/80 mr-2"
                         >
@@ -1863,8 +1923,8 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-2 items-end">
                     <div className="space-y-2">
                       <Label>اسم المدينة</Label>
-                      <Input 
-                        placeholder="مثال: أبها" 
+                      <Input
+                        placeholder="مثال: أبها"
                         value={newCityName}
                         onChange={(e) => setNewCityName(e.target.value)}
                         data-testid="input-new-city-name"
@@ -1872,9 +1932,9 @@ export default function AdminDashboard() {
                     </div>
                     <div className="space-y-2">
                       <Label>رابط موقع التجمع</Label>
-                      <Input 
+                      <Input
                         type="url"
-                        placeholder="https://maps.google.com/..." 
+                        placeholder="https://maps.google.com/..."
                         value={newCityGatheringUrl}
                         onChange={(e) => setNewCityGatheringUrl(e.target.value)}
                         data-testid="input-new-city-gathering-url"
@@ -1882,17 +1942,17 @@ export default function AdminDashboard() {
                     </div>
                     <div className="space-y-2">
                       <Label>السعر (ر.س)</Label>
-                      <Input 
+                      <Input
                         type="number"
-                        placeholder="0.00" 
+                        placeholder="0.00"
                         value={newCityPrice}
                         onChange={(e) => setNewCityPrice(e.target.value)}
                         data-testid="input-new-city-price"
                       />
                     </div>
-                    <Button 
+                    <Button
                       type="button"
-                      variant="outline" 
+                      variant="outline"
                       onClick={handleAddNewTripCity}
                       className="gap-1"
                       data-testid="button-add-new-city"
@@ -1902,7 +1962,7 @@ export default function AdminDashboard() {
                     </Button>
                   </div>
                 </div>
-                
+
                 <div className="space-y-4 border-t pt-4">
                   <Label className="text-lg font-bold">مميزات الرحلة</Label>
                   <div className="flex flex-wrap gap-2 mb-2">
@@ -1910,8 +1970,8 @@ export default function AdminDashboard() {
                       <div key={index} className="flex items-center gap-2 bg-muted px-3 py-1 rounded-full">
                         {feature.icon && <img src={feature.icon} alt="" className="w-5 h-5 rounded" />}
                         <span>{feature.name}</span>
-                        <button 
-                          type="button" 
+                        <button
+                          type="button"
                           onClick={() => handleRemoveNewTripFeature(index)}
                           className="text-destructive hover:text-destructive/80"
                         >
@@ -1923,8 +1983,8 @@ export default function AdminDashboard() {
                   <div className="flex flex-col md:flex-row gap-2 items-end">
                     <div className="flex-1 space-y-2">
                       <Label>اسم الميزة</Label>
-                      <Input 
-                        placeholder="مثال: إفطار مجاني" 
+                      <Input
+                        placeholder="مثال: إفطار مجاني"
                         value={newFeatureName}
                         onChange={(e) => setNewFeatureName(e.target.value)}
                         data-testid="input-new-feature-name"
@@ -1933,8 +1993,8 @@ export default function AdminDashboard() {
                     <div className="space-y-2">
                       <Label>أيقونة الميزة (اختياري)</Label>
                       <div className="flex items-center gap-2">
-                        <Input 
-                          type="file" 
+                        <Input
+                          type="file"
                           accept="image/*"
                           onChange={handleNewFeatureIconUpload}
                           disabled={uploadingNewFeatureIcon}
@@ -1945,9 +2005,9 @@ export default function AdminDashboard() {
                         {newFeatureIcon && <img src={newFeatureIcon} alt="" className="w-8 h-8 rounded" />}
                       </div>
                     </div>
-                    <Button 
+                    <Button
                       type="button"
-                      variant="outline" 
+                      variant="outline"
                       onClick={handleAddNewTripFeature}
                       className="gap-1"
                       data-testid="button-add-new-feature"
@@ -1957,9 +2017,9 @@ export default function AdminDashboard() {
                     </Button>
                   </div>
                 </div>
-                
+
                 <div className="pt-4">
-                  <Button 
+                  <Button
                     className="w-full md:w-auto bg-primary hover:bg-primary/90 gap-2"
                     onClick={handleCreateTrip}
                     disabled={createTripMutation.isPending}
@@ -2026,16 +2086,16 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <Dialog 
-                            open={editingTrip?.id === trip.id} 
+                          <Dialog
+                            open={editingTrip?.id === trip.id}
                             onOpenChange={(open) => {
                               if (!open) setEditingTrip(null);
                             }}
                           >
                             <DialogTrigger asChild>
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
+                              <Button
+                                variant="outline"
+                                size="sm"
                                 className="gap-1"
                                 onClick={() => setEditingTrip({ ...trip, privateSingleRoomPrice: (trip as any).privateSingleRoomPrice || null, madinahVisitPrice: (trip as any).madinahVisitPrice || null })}
                                 data-testid={`button-edit-trip-${trip.id}`}
@@ -2052,14 +2112,14 @@ export default function AdminDashboard() {
                                 <div className="space-y-4 py-4">
                                   <div className="space-y-2">
                                     <Label>عنوان الرحلة</Label>
-                                    <Input 
+                                    <Input
                                       value={editingTrip.title}
                                       onChange={(e) => setEditingTrip({ ...editingTrip, title: e.target.value })}
                                     />
                                   </div>
                                   <div className="space-y-2">
                                     <Label>تاريخ المغادرة</Label>
-                                    <Input 
+                                    <Input
                                       type="date"
                                       value={editingTrip.departureDate}
                                       onChange={(e) => setEditingTrip({ ...editingTrip, departureDate: e.target.value })}
@@ -2067,7 +2127,7 @@ export default function AdminDashboard() {
                                   </div>
                                   <div className="space-y-2">
                                     <Label>تاريخ العودة</Label>
-                                    <Input 
+                                    <Input
                                       type="date"
                                       value={editingTrip.returnDate}
                                       onChange={(e) => setEditingTrip({ ...editingTrip, returnDate: e.target.value })}
@@ -2075,7 +2135,7 @@ export default function AdminDashboard() {
                                   </div>
                                   <div className="space-y-2">
                                     <Label>مدينة المغادرة</Label>
-                                    <Select 
+                                    <Select
                                       value={editingTrip.departureCity}
                                       onValueChange={(val) => setEditingTrip({ ...editingTrip, departureCity: val })}
                                     >
@@ -2091,7 +2151,7 @@ export default function AdminDashboard() {
                                   </div>
                                   <div className="space-y-2">
                                     <Label>اسم الفندق</Label>
-                                    <Input 
+                                    <Input
                                       value={editingTrip.hotelName}
                                       onChange={(e) => setEditingTrip({ ...editingTrip, hotelName: e.target.value })}
                                     />
@@ -2099,7 +2159,7 @@ export default function AdminDashboard() {
                                   <div className="grid grid-cols-3 gap-4">
                                     <div className="space-y-2">
                                       <Label>السعر (ر.س)</Label>
-                                      <Input 
+                                      <Input
                                         type="number"
                                         value={editingTrip.price}
                                         onChange={(e) => setEditingTrip({ ...editingTrip, price: e.target.value })}
@@ -2107,7 +2167,7 @@ export default function AdminDashboard() {
                                     </div>
                                     <div className="space-y-2">
                                       <Label>العدد المتاح</Label>
-                                      <Input 
+                                      <Input
                                         type="number"
                                         value={editingTrip.capacity}
                                         onChange={(e) => setEditingTrip({ ...editingTrip, capacity: parseInt(e.target.value) || 0 })}
@@ -2115,7 +2175,7 @@ export default function AdminDashboard() {
                                     </div>
                                     <div className="space-y-2">
                                       <Label>عدد الأيام</Label>
-                                      <Input 
+                                      <Input
                                         type="number"
                                         value={editingTrip.daysCount}
                                         onChange={(e) => setEditingTrip({ ...editingTrip, daysCount: parseInt(e.target.value) || 3 })}
@@ -2124,7 +2184,7 @@ export default function AdminDashboard() {
                                   </div>
                                   <div className="space-y-2">
                                     <Label>رابط موقع التجمع</Label>
-                                    <Input 
+                                    <Input
                                       type="url"
                                       placeholder="https://maps.google.com/..."
                                       value={editingTrip.gatheringLocationUrl || ""}
@@ -2133,7 +2193,7 @@ export default function AdminDashboard() {
                                   </div>
                                   <div className="space-y-2">
                                     <Label>رابط موقع الفندق</Label>
-                                    <Input 
+                                    <Input
                                       type="url"
                                       placeholder="https://maps.google.com/..."
                                       value={editingTrip.hotelLocationUrl || ""}
@@ -2143,8 +2203,8 @@ export default function AdminDashboard() {
                                   <div className="space-y-2">
                                     <Label>الصورة الرئيسية (البارزة)</Label>
                                     <div className="flex items-center gap-4">
-                                      <Input 
-                                        type="file" 
+                                      <Input
+                                        type="file"
                                         accept="image/*"
                                         onChange={(e) => handleImageUpload(e, true)}
                                         disabled={uploadingEditImage}
@@ -2159,8 +2219,8 @@ export default function AdminDashboard() {
                                   <div className="space-y-2">
                                     <Label>الصورة الإضافية للعرض</Label>
                                     <div className="flex items-center gap-4">
-                                      <Input 
-                                        type="file" 
+                                      <Input
+                                        type="file"
                                         accept="image/*"
                                         onChange={(e) => handleSecondaryImageUpload(e, true)}
                                         disabled={uploadingEditSecondaryImage}
@@ -2188,9 +2248,9 @@ export default function AdminDashboard() {
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                       <div className="space-y-2">
                                         <Label>غرفة فردية خاصة (ر.س)</Label>
-                                        <Input 
+                                        <Input
                                           type="number"
-                                          placeholder="مثال: 1000" 
+                                          placeholder="مثال: 1000"
                                           value={editingTrip.privateSingleRoomPrice || ""}
                                           onChange={(e) => setEditingTrip({ ...editingTrip, privateSingleRoomPrice: e.target.value || null })}
                                           data-testid="input-edit-single-room-price"
@@ -2198,9 +2258,9 @@ export default function AdminDashboard() {
                                       </div>
                                       <div className="space-y-2">
                                         <Label>غرفة ثنائية خاصة (ر.س)</Label>
-                                        <Input 
+                                        <Input
                                           type="number"
-                                          placeholder="مثال: 800" 
+                                          placeholder="مثال: 800"
                                           value={editingTrip.privateDoubleRoomPrice || ""}
                                           onChange={(e) => setEditingTrip({ ...editingTrip, privateDoubleRoomPrice: e.target.value || null })}
                                           data-testid="input-edit-double-room-price"
@@ -2208,9 +2268,9 @@ export default function AdminDashboard() {
                                       </div>
                                       <div className="space-y-2">
                                         <Label>غرفة ثلاثية خاصة (ر.س)</Label>
-                                        <Input 
+                                        <Input
                                           type="number"
-                                          placeholder="مثال: 700" 
+                                          placeholder="مثال: 700"
                                           value={editingTrip.privateTripleRoomPrice || ""}
                                           onChange={(e) => setEditingTrip({ ...editingTrip, privateTripleRoomPrice: e.target.value || null })}
                                           data-testid="input-edit-triple-room-price"
@@ -2222,9 +2282,9 @@ export default function AdminDashboard() {
                                     <Label className="text-lg font-bold">زيارة المدينة المنورة</Label>
                                     <div className="space-y-2">
                                       <Label>رسوم زيارة المدينة (ر.س)</Label>
-                                      <Input 
+                                      <Input
                                         type="number"
-                                        placeholder="مثال: 300" 
+                                        placeholder="مثال: 300"
                                         value={editingTrip.madinahVisitPrice || ""}
                                         onChange={(e) => setEditingTrip({ ...editingTrip, madinahVisitPrice: e.target.value || null })}
                                         data-testid="input-edit-madinah-visit-price"
@@ -2238,7 +2298,7 @@ export default function AdminDashboard() {
                                 <DialogClose asChild>
                                   <Button variant="outline">إلغاء</Button>
                                 </DialogClose>
-                                <Button 
+                                <Button
                                   onClick={handleUpdateTrip}
                                   disabled={updateTripMutation.isPending}
                                   data-testid="button-save-trip"
@@ -2250,9 +2310,9 @@ export default function AdminDashboard() {
                               </DialogFooter>
                             </DialogContent>
                           </Dialog>
-                          <Button 
-                            variant="destructive" 
-                            size="sm" 
+                          <Button
+                            variant="destructive"
+                            size="sm"
                             className="gap-1"
                             onClick={() => setDeleteConfirmId({ type: 'trip', id: trip.id })}
                             data-testid={`button-delete-trip-${trip.id}`}
@@ -2260,9 +2320,9 @@ export default function AdminDashboard() {
                             <Trash2 className="w-4 h-4" />
                             حذف
                           </Button>
-                          <Button 
-                            variant="secondary" 
-                            size="sm" 
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             className="gap-1"
                             onClick={() => setManagingFeaturesTrip({ ...trip, privateSingleRoomPrice: (trip as any).privateSingleRoomPrice || null, madinahVisitPrice: (trip as any).madinahVisitPrice || null })}
                             data-testid={`button-features-trip-${trip.id}`}
@@ -2270,9 +2330,9 @@ export default function AdminDashboard() {
                             <Star className="w-4 h-4" />
                             المميزات
                           </Button>
-                          <Button 
-                            variant="secondary" 
-                            size="sm" 
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             className="gap-1"
                             onClick={() => setManagingCitiesTrip({ ...trip, privateSingleRoomPrice: (trip as any).privateSingleRoomPrice || null, madinahVisitPrice: (trip as any).madinahVisitPrice || null })}
                             data-testid={`button-cities-trip-${trip.id}`}
@@ -2324,84 +2384,84 @@ export default function AdminDashboard() {
                       </TableHeader>
                       <TableBody>
                         {bookings.map((booking) => (
-                        <TableRow key={booking.id} data-testid={`row-booking-${booking.id}`}>
-                          <TableCell className="font-medium">#{booking.id}</TableCell>
-                          <TableCell>{booking.customerName}</TableCell>
-                          <TableCell className="max-w-[200px] truncate" title={getTripName(booking.tripId)}>
-                            {getTripName(booking.tripId)}
-                          </TableCell>
-                          <TableCell>{booking.phone}</TableCell>
-                          <TableCell>
-                            <div className="text-sm">
-                              <span>{booking.adultsCount} كبار</span>
-                              {booking.childrenCount > 0 && (
-                                <span className="text-muted-foreground"> + {booking.childrenCount} صغار</span>
-                              )}
-                              {booking.childrenAges && (
-                                <div className="text-xs text-muted-foreground">
-                                  أعمار: {booking.childrenAges.split(',').join('، ')} سنة
-                                </div>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline">
-                              {booking.roomType === 'shared' ? 'مشتركة' : 
-                               booking.roomType === 'private' ? 'خاصة' :
-                               booking.roomType === 'private_double' ? 'ثنائية خاصة' : 
-                               booking.roomType === 'private_triple' ? 'ثلاثية خاصة' : 'مشتركة'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={
-                              booking.status === 'confirmed' ? 'default' : 
-                              booking.status === 'cancelled' ? 'destructive' : 'secondary'
-                            }>
-                              {booking.status === 'confirmed' ? 'مؤكد' : 
-                               booking.status === 'cancelled' ? 'ملغي' : 'قيد الانتظار'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Select 
-                              defaultValue={booking.status} 
-                              onValueChange={(val) => updateStatus(booking.id, val as 'pending' | 'confirmed' | 'cancelled')}
-                              disabled={updateStatusMutation.isPending}
-                            >
-                              <SelectTrigger className="w-[130px]" data-testid={`select-status-${booking.id}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="pending">قيد الانتظار</SelectItem>
-                                <SelectItem value="confirmed">تأكيد</SelectItem>
-                                <SelectItem value="cancelled">إلغاء</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                onClick={() => setViewingBooking(booking)}
-                                data-testid={`button-view-booking-${booking.id}`}
+                          <TableRow key={booking.id} data-testid={`row-booking-${booking.id}`}>
+                            <TableCell className="font-medium">#{booking.id}</TableCell>
+                            <TableCell>{booking.customerName}</TableCell>
+                            <TableCell className="max-w-[200px] truncate" title={getTripName(booking.tripId)}>
+                              {getTripName(booking.tripId)}
+                            </TableCell>
+                            <TableCell>{booking.phone}</TableCell>
+                            <TableCell>
+                              <div className="text-sm">
+                                <span>{booking.adultsCount} كبار</span>
+                                {booking.childrenCount > 0 && (
+                                  <span className="text-muted-foreground"> + {booking.childrenCount} صغار</span>
+                                )}
+                                {booking.childrenAges && (
+                                  <div className="text-xs text-muted-foreground">
+                                    أعمار: {booking.childrenAges.split(',').join('، ')} سنة
+                                  </div>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline">
+                                {booking.roomType === 'shared' ? 'مشتركة' :
+                                  booking.roomType === 'private' ? 'خاصة' :
+                                    booking.roomType === 'private_double' ? 'ثنائية خاصة' :
+                                      booking.roomType === 'private_triple' ? 'ثلاثية خاصة' : 'مشتركة'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={
+                                booking.status === 'confirmed' ? 'default' :
+                                  booking.status === 'cancelled' ? 'destructive' : 'secondary'
+                              }>
+                                {booking.status === 'confirmed' ? 'مؤكد' :
+                                  booking.status === 'cancelled' ? 'ملغي' : 'قيد الانتظار'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Select
+                                defaultValue={booking.status}
+                                onValueChange={(val) => updateStatus(booking.id, val as 'pending' | 'confirmed' | 'cancelled')}
+                                disabled={updateStatusMutation.isPending}
                               >
-                                <Eye className="w-4 h-4" />
-                              </Button>
-                              <Button 
-                                variant="destructive" 
-                                size="sm"
-                                onClick={() => setDeleteConfirmId({ type: 'booking', id: booking.id })}
-                                data-testid={`button-delete-booking-${booking.id}`}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                                <SelectTrigger className="w-[130px]" data-testid={`select-status-${booking.id}`}>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="pending">قيد الانتظار</SelectItem>
+                                  <SelectItem value="confirmed">تأكيد</SelectItem>
+                                  <SelectItem value="cancelled">إلغاء</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setViewingBooking(booking)}
+                                  data-testid={`button-view-booking-${booking.id}`}
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId({ type: 'booking', id: booking.id })}
+                                  data-testid={`button-delete-booking-${booking.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -2423,10 +2483,10 @@ export default function AdminDashboard() {
                         <div><span className="text-muted-foreground">الرحلة: </span>{getTripName(viewingBooking.tripId)}</div>
                         <div><span className="text-muted-foreground">مدينة الانطلاق: </span>{viewingBooking.departureCity || '-'}</div>
                         <div><span className="text-muted-foreground">نوع الغرفة: </span>
-                          {viewingBooking.roomType === 'shared' ? 'مشتركة' : 
-                           viewingBooking.roomType === 'private_single' ? 'فردية خاصة' :
-                           viewingBooking.roomType === 'private_double' ? 'ثنائية خاصة' : 
-                           viewingBooking.roomType === 'private_triple' ? 'ثلاثية خاصة' : 'مشتركة'}
+                          {viewingBooking.roomType === 'shared' ? 'مشتركة' :
+                            viewingBooking.roomType === 'private_single' ? 'فردية خاصة' :
+                              viewingBooking.roomType === 'private_double' ? 'ثنائية خاصة' :
+                                viewingBooking.roomType === 'private_triple' ? 'ثلاثية خاصة' : 'مشتركة'}
                         </div>
                         <div><span className="text-muted-foreground">زيارة المدينة: </span>{viewingBooking.madinahVisit ? 'نعم' : 'لا'}</div>
                       </div>
@@ -2434,7 +2494,7 @@ export default function AdminDashboard() {
 
                     <div className="bg-muted/50 p-4 rounded-lg space-y-3">
                       <h4 className="font-bold border-b pb-2">قائمة الركاب ({viewingBooking.passengersCount} راكب)</h4>
-                      
+
                       <div className="bg-white border border-primary/20 p-3 rounded-lg">
                         <div className="font-bold text-primary mb-2">الحاجز الرئيسي</div>
                         <div className="grid grid-cols-2 gap-2 text-sm">
@@ -2479,7 +2539,7 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="flex justify-between items-center pt-2 border-t">
-                      <span>تاريخ الحجز: {new Date(viewingBooking.createdAt).toLocaleDateString('ar-SA')}</span>
+                      <span>تاريخ الحجز: {formatDate(viewingBooking.createdAt)}</span>
                       <Badge variant={viewingBooking.status === 'confirmed' ? 'default' : viewingBooking.status === 'cancelled' ? 'destructive' : 'secondary'}>
                         {viewingBooking.status === 'confirmed' ? 'مؤكد' : viewingBooking.status === 'cancelled' ? 'ملغي' : 'قيد الانتظار'}
                       </Badge>
@@ -2521,7 +2581,7 @@ export default function AdminDashboard() {
                 <div className="flex flex-wrap gap-4 mb-6 p-4 bg-muted/50 rounded-lg">
                   <div className="space-y-2">
                     <Label>بحث بالموضوع</Label>
-                    <Input 
+                    <Input
                       placeholder="ابحث في الموضوع..."
                       value={filterSubject}
                       onChange={(e) => setFilterSubject(e.target.value)}
@@ -2531,7 +2591,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>التاريخ</Label>
-                    <Input 
+                    <Input
                       type="date"
                       value={filterDate}
                       onChange={(e) => setFilterDate(e.target.value)}
@@ -2554,8 +2614,8 @@ export default function AdminDashboard() {
                   </div>
                   {(filterSubject || filterDate || filterReadStatus !== "all") && (
                     <div className="flex items-end">
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
                         size="sm"
                         onClick={() => {
                           setFilterSubject("");
@@ -2586,8 +2646,8 @@ export default function AdminDashboard() {
                 ) : (
                   <div className="space-y-4">
                     {filteredContacts.map((contact: Contact) => (
-                      <div 
-                        key={contact.id} 
+                      <div
+                        key={contact.id}
                         className={`border rounded-lg p-4 space-y-3 ${!contact.isRead ? 'bg-primary/5 border-primary/30' : ''}`}
                         data-testid={`card-contact-${contact.id}`}
                       >
@@ -2600,19 +2660,13 @@ export default function AdminDashboard() {
                               <h3 className="font-bold text-lg">{contact.fullName}</h3>
                               <p className="text-sm text-muted-foreground">{contact.email} | {contact.phone}</p>
                               <p className="text-xs text-muted-foreground mt-1">
-                                {new Date(contact.createdAt).toLocaleDateString('ar-SA', { 
-                                  year: 'numeric', 
-                                  month: 'long', 
-                                  day: 'numeric',
-                                  hour: '2-digit',
-                                  minute: '2-digit'
-                                })}
+                                {formatDate(contact.createdAt)} {new Date(contact.createdAt).toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}
                               </p>
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            <Button 
-                              variant="outline" 
+                            <Button
+                              variant="outline"
                               size="sm"
                               onClick={() => updateReadStatusMutation.mutate({ id: contact.id, isRead: !contact.isRead })}
                               disabled={updateReadStatusMutation.isPending}
@@ -2624,8 +2678,8 @@ export default function AdminDashboard() {
                                 <><Eye className="w-4 h-4 ml-1" /> مقروءة</>
                               )}
                             </Button>
-                            <Button 
-                              variant="destructive" 
+                            <Button
+                              variant="destructive"
                               size="sm"
                               onClick={() => setDeleteConfirmId({ type: 'contact', id: contact.id })}
                               data-testid={`button-delete-contact-${contact.id}`}
@@ -2661,7 +2715,7 @@ export default function AdminDashboard() {
                 <div className="flex gap-4 items-end">
                   <div className="flex-1 space-y-2">
                     <Label>اسم المدينة الجديدة</Label>
-                    <Input 
+                    <Input
                       placeholder="مثال: أبها، خميس مشيط، جازان"
                       value={departureCityName}
                       onChange={(e) => setDepartureCityName(e.target.value)}
@@ -2711,7 +2765,7 @@ export default function AdminDashboard() {
                             <TableCell className="font-medium">{index + 1}</TableCell>
                             <TableCell>
                               {editingCity?.id === city.id ? (
-                                <Input 
+                                <Input
                                   value={editingCity.name}
                                   onChange={(e) => setEditingCity({ ...editingCity, name: e.target.value })}
                                   className="max-w-xs"
@@ -2794,8 +2848,8 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>اسم المركبة</Label>
-                    <Input 
-                      placeholder="مثال: حافلة الجوف، مرسيدس VIP" 
+                    <Input
+                      placeholder="مثال: حافلة الجوف، مرسيدس VIP"
                       value={fleetForm.name}
                       onChange={(e) => setFleetForm({ ...fleetForm, name: e.target.value })}
                       data-testid="input-fleet-name"
@@ -2803,8 +2857,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>نوع المركبة</Label>
-                    <Select 
-                      value={fleetForm.type} 
+                    <Select
+                      value={fleetForm.type}
                       onValueChange={(val: 'company' | 'private') => setFleetForm({ ...fleetForm, type: val })}
                     >
                       <SelectTrigger data-testid="select-fleet-type">
@@ -2819,8 +2873,8 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>الوصف</Label>
-                  <Input 
-                    placeholder="وصف المركبة ومميزاتها" 
+                  <Input
+                    placeholder="وصف المركبة ومميزاتها"
                     value={fleetForm.description}
                     onChange={(e) => setFleetForm({ ...fleetForm, description: e.target.value })}
                     data-testid="input-fleet-description"
@@ -2828,9 +2882,9 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>رابط فيديو يوتيوب (اختياري)</Label>
-                  <Input 
+                  <Input
                     type="url"
-                    placeholder="https://www.youtube.com/embed/..." 
+                    placeholder="https://www.youtube.com/embed/..."
                     value={fleetForm.videoUrl}
                     onChange={(e) => setFleetForm({ ...fleetForm, videoUrl: e.target.value })}
                     data-testid="input-fleet-video"
@@ -2839,8 +2893,8 @@ export default function AdminDashboard() {
                 <div className="space-y-2">
                   <Label>المميزات</Label>
                   <div className="flex gap-2">
-                    <Input 
-                      placeholder="أضف ميزة جديدة" 
+                    <Input
+                      placeholder="أضف ميزة جديدة"
                       value={newFleetFeature}
                       onChange={(e) => setNewFleetFeature(e.target.value)}
                       onKeyPress={(e) => e.key === 'Enter' && handleAddFleetFeature()}
@@ -2855,7 +2909,7 @@ export default function AdminDashboard() {
                       {fleetForm.features.map((feature, index) => (
                         <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
                           {feature}
-                          <button 
+                          <button
                             onClick={() => handleRemoveFleetFeature(index)}
                             className="hover:text-destructive"
                             data-testid={`button-remove-fleet-feature-${index}`}
@@ -2870,8 +2924,8 @@ export default function AdminDashboard() {
                 <div className="space-y-2">
                   <Label>صور المركبة</Label>
                   <div className="flex items-center gap-4">
-                    <Input 
-                      type="file" 
+                    <Input
+                      type="file"
                       accept="image/*"
                       onChange={(e) => handleFleetImageUpload(e)}
                       disabled={uploadingFleetImage}
@@ -2897,7 +2951,7 @@ export default function AdminDashboard() {
                     </div>
                   )}
                 </div>
-                <Button 
+                <Button
                   onClick={handleCreateFleet}
                   disabled={createFleetMutation.isPending || !fleetForm.name || !fleetForm.description}
                   className="w-full gap-2"
@@ -2979,16 +3033,16 @@ export default function AdminDashboard() {
                             </TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button 
-                                  variant="outline" 
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => setEditingFleet(item)}
                                   data-testid={`button-edit-fleet-${item.id}`}
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button 
-                                  variant="destructive" 
+                                <Button
+                                  variant="destructive"
                                   size="sm"
                                   onClick={() => setDeleteConfirmId({ type: 'fleet', id: item.id })}
                                   data-testid={`button-delete-fleet-${item.id}`}
@@ -3022,8 +3076,8 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>اسم الفندق</Label>
-                    <Input 
-                      placeholder="مثال: فندق المروة رويال" 
+                    <Input
+                      placeholder="مثال: فندق المروة رويال"
                       value={hotelForm.name}
                       onChange={(e) => setHotelForm({ ...hotelForm, name: e.target.value })}
                       data-testid="input-hotel-name"
@@ -3031,8 +3085,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>المدينة</Label>
-                    <Select 
-                      value={hotelForm.city} 
+                    <Select
+                      value={hotelForm.city}
                       onValueChange={(val) => setHotelForm({ ...hotelForm, city: val })}
                     >
                       <SelectTrigger data-testid="select-hotel-city">
@@ -3047,8 +3101,8 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>الوصف</Label>
-                  <Input 
-                    placeholder="وصف الفندق ومميزاته" 
+                  <Input
+                    placeholder="وصف الفندق ومميزاته"
                     value={hotelForm.description}
                     onChange={(e) => setHotelForm({ ...hotelForm, description: e.target.value })}
                     data-testid="input-hotel-description"
@@ -3057,8 +3111,8 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>تصنيف النجوم</Label>
-                    <Select 
-                      value={hotelForm.stars} 
+                    <Select
+                      value={hotelForm.stars}
                       onValueChange={(val) => setHotelForm({ ...hotelForm, stars: val })}
                     >
                       <SelectTrigger data-testid="select-hotel-stars">
@@ -3075,8 +3129,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>المسافة إلى الحرم</Label>
-                    <Input 
-                      placeholder="مثال: 200 متر" 
+                    <Input
+                      placeholder="مثال: 200 متر"
                       value={hotelForm.distanceToHaram}
                       onChange={(e) => setHotelForm({ ...hotelForm, distanceToHaram: e.target.value })}
                       data-testid="input-hotel-distance"
@@ -3085,9 +3139,9 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>رابط الموقع على الخريطة (اختياري)</Label>
-                  <Input 
+                  <Input
                     type="url"
-                    placeholder="https://maps.google.com/..." 
+                    placeholder="https://maps.google.com/..."
                     value={hotelForm.locationUrl}
                     onChange={(e) => setHotelForm({ ...hotelForm, locationUrl: e.target.value })}
                     data-testid="input-hotel-location"
@@ -3096,8 +3150,8 @@ export default function AdminDashboard() {
                 <div className="space-y-2">
                   <Label>المميزات</Label>
                   <div className="flex gap-2">
-                    <Input 
-                      placeholder="أضف ميزة جديدة" 
+                    <Input
+                      placeholder="أضف ميزة جديدة"
                       value={newHotelFeature}
                       onChange={(e) => setNewHotelFeature(e.target.value)}
                       onKeyPress={(e) => e.key === 'Enter' && handleAddHotelFeature()}
@@ -3112,7 +3166,7 @@ export default function AdminDashboard() {
                       {hotelForm.features.map((feature, index) => (
                         <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
                           {feature}
-                          <button 
+                          <button
                             onClick={() => handleRemoveHotelFeature(index)}
                             className="hover:text-destructive"
                             data-testid={`button-remove-hotel-feature-${index}`}
@@ -3127,8 +3181,8 @@ export default function AdminDashboard() {
                 <div className="space-y-2">
                   <Label>صور الفندق</Label>
                   <div className="flex items-center gap-4">
-                    <Input 
-                      type="file" 
+                    <Input
+                      type="file"
                       accept="image/*"
                       onChange={(e) => handleHotelImageUpload(e)}
                       disabled={uploadingHotelImage}
@@ -3154,7 +3208,7 @@ export default function AdminDashboard() {
                     </div>
                   )}
                 </div>
-                <Button 
+                <Button
                   onClick={handleCreateHotel}
                   disabled={createHotelMutation.isPending || !hotelForm.name || !hotelForm.description || !hotelForm.distanceToHaram}
                   className="w-full gap-2"
@@ -3233,16 +3287,16 @@ export default function AdminDashboard() {
                             <TableCell>{hotel.distanceToHaram}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button 
-                                  variant="outline" 
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => setEditingHotel(hotel)}
                                   data-testid={`button-edit-hotel-${hotel.id}`}
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button 
-                                  variant="destructive" 
+                                <Button
+                                  variant="destructive"
                                   size="sm"
                                   onClick={() => setDeleteConfirmId({ type: 'hotel', id: hotel.id })}
                                   data-testid={`button-delete-hotel-${hotel.id}`}
@@ -3275,8 +3329,8 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>اسم الرحلة (اختياري - يُطبق على جميع العناصر)</Label>
-                    <Input 
-                      placeholder="مثال: رحلة نهاية الأسبوع" 
+                    <Input
+                      placeholder="مثال: رحلة نهاية الأسبوع"
                       value={galleryForm.tripName}
                       onChange={(e) => setGalleryForm({ ...galleryForm, tripName: e.target.value })}
                       data-testid="input-gallery-trip-name"
@@ -3284,7 +3338,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>التاريخ (اختياري - يُطبق على جميع العناصر)</Label>
-                    <Input 
+                    <Input
                       type="date"
                       value={galleryForm.date}
                       onChange={(e) => setGalleryForm({ ...galleryForm, date: e.target.value })}
@@ -3299,8 +3353,8 @@ export default function AdminDashboard() {
                     رفع الصور
                   </Label>
                   <div className="flex items-center gap-4">
-                    <Input 
-                      type="file" 
+                    <Input
+                      type="file"
                       accept="image/*"
                       multiple
                       onChange={(e) => handleGalleryImageUpload(e)}
@@ -3356,7 +3410,7 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label className="text-sm">رابط الفيديو</Label>
-                      <Input 
+                      <Input
                         type="url"
                         placeholder="https://www.youtube.com/watch?v=..."
                         value={newVideoUrl}
@@ -3367,7 +3421,7 @@ export default function AdminDashboard() {
                     <div className="space-y-2">
                       <Label className="text-sm">عنوان الفيديو (اختياري)</Label>
                       <div className="flex gap-2">
-                        <Input 
+                        <Input
                           placeholder="مثال: جولة في الحرم المكي"
                           value={newVideoTitle}
                           onChange={(e) => setNewVideoTitle(e.target.value)}
@@ -3455,7 +3509,7 @@ export default function AdminDashboard() {
                           {pendingGalleryImages.length} صورة، {pendingGalleryVideos.length} فيديو
                         </p>
                       </div>
-                      <Button 
+                      <Button
                         onClick={handleCreateGallery}
                         disabled={creatingBatchGallery}
                         className="gap-2"
@@ -3509,16 +3563,16 @@ export default function AdminDashboard() {
                           <TableRow key={item.id} data-testid={`gallery-row-${item.id}`}>
                             <TableCell>
                               {item.type === 'image' ? (
-                                <img 
-                                  src={item.url} 
+                                <img
+                                  src={item.url}
                                   alt={item.title}
                                   className="w-16 h-16 object-cover rounded"
                                 />
                               ) : (
                                 <div className="w-16 h-16 bg-muted rounded flex items-center justify-center">
                                   {item.thumbnail ? (
-                                    <img 
-                                      src={item.thumbnail} 
+                                    <img
+                                      src={item.thumbnail}
                                       alt={item.title}
                                       className="w-16 h-16 object-cover rounded"
                                     />
@@ -3538,16 +3592,16 @@ export default function AdminDashboard() {
                             <TableCell>{item.date || '-'}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button 
-                                  variant="outline" 
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => setEditingGallery(item)}
                                   data-testid={`button-edit-gallery-${item.id}`}
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button 
-                                  variant="destructive" 
+                                <Button
+                                  variant="destructive"
                                   size="sm"
                                   onClick={() => setDeleteConfirmId({ type: 'gallery', id: item.id })}
                                   data-testid={`button-delete-gallery-${item.id}`}
@@ -3580,7 +3634,7 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>عنوان الخدمة *</Label>
-                    <Input 
+                    <Input
                       placeholder="مثال: نقل حديث ومكيف"
                       value={serviceForm.title}
                       onChange={(e) => setServiceForm({ ...serviceForm, title: e.target.value })}
@@ -3589,8 +3643,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>الأيقونة *</Label>
-                    <Select 
-                      value={serviceForm.icon} 
+                    <Select
+                      value={serviceForm.icon}
                       onValueChange={(val) => setServiceForm({ ...serviceForm, icon: val })}
                     >
                       <SelectTrigger data-testid="select-service-icon">
@@ -3615,7 +3669,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2 md:col-span-2">
                     <Label>وصف الخدمة *</Label>
-                    <Input 
+                    <Input
                       placeholder="وصف مختصر للخدمة"
                       value={serviceForm.description}
                       onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
@@ -3624,7 +3678,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>الترتيب</Label>
-                    <Input 
+                    <Input
                       type="number"
                       placeholder="1"
                       value={serviceForm.order}
@@ -3633,7 +3687,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                 </div>
-                <Button 
+                <Button
                   className="mt-4 gap-2"
                   onClick={() => {
                     if (!serviceForm.title.trim() || !serviceForm.description.trim()) {
@@ -3717,16 +3771,16 @@ export default function AdminDashboard() {
                             <TableCell>{service.order}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button 
-                                  variant="outline" 
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => setEditingService(service)}
                                   data-testid={`button-edit-service-${service.id}`}
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button 
-                                  variant="destructive" 
+                                <Button
+                                  variant="destructive"
                                   size="sm"
                                   onClick={() => setDeleteConfirmId({ type: 'service', id: service.id })}
                                   data-testid={`button-delete-service-${service.id}`}
@@ -3759,7 +3813,7 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>عنوان الميزة *</Label>
-                    <Input 
+                    <Input
                       placeholder="مثال: مصداقية وأمان"
                       value={whyChooseUsForm.title}
                       onChange={(e) => setWhyChooseUsForm({ ...whyChooseUsForm, title: e.target.value })}
@@ -3768,8 +3822,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>الأيقونة *</Label>
-                    <Select 
-                      value={whyChooseUsForm.icon} 
+                    <Select
+                      value={whyChooseUsForm.icon}
                       onValueChange={(val) => setWhyChooseUsForm({ ...whyChooseUsForm, icon: val })}
                     >
                       <SelectTrigger data-testid="select-why-choose-us-icon">
@@ -3794,7 +3848,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2 md:col-span-2">
                     <Label>وصف الميزة *</Label>
-                    <Input 
+                    <Input
                       placeholder="وصف مختصر للميزة"
                       value={whyChooseUsForm.description}
                       onChange={(e) => setWhyChooseUsForm({ ...whyChooseUsForm, description: e.target.value })}
@@ -3803,7 +3857,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>الترتيب</Label>
-                    <Input 
+                    <Input
                       type="number"
                       placeholder="1"
                       value={whyChooseUsForm.order}
@@ -3812,7 +3866,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                 </div>
-                <Button 
+                <Button
                   className="mt-4 gap-2"
                   onClick={() => {
                     if (!whyChooseUsForm.title.trim() || !whyChooseUsForm.description.trim()) {
@@ -3890,16 +3944,16 @@ export default function AdminDashboard() {
                             <TableCell>{item.order}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button 
-                                  variant="outline" 
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => setEditingWhyChooseUs(item)}
                                   data-testid={`button-edit-why-choose-us-${item.id}`}
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button 
-                                  variant="destructive" 
+                                <Button
+                                  variant="destructive"
                                   size="sm"
                                   onClick={() => setDeleteConfirmId({ type: 'whyChooseUs', id: item.id })}
                                   data-testid={`button-delete-why-choose-us-${item.id}`}
@@ -3932,7 +3986,7 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>اسم الشريك *</Label>
-                    <Input 
+                    <Input
                       placeholder="مثال: شركة الراجحي"
                       value={partnerForm.name}
                       onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
@@ -3941,8 +3995,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>نوع الشريك *</Label>
-                    <Select 
-                      value={partnerForm.type} 
+                    <Select
+                      value={partnerForm.type}
                       onValueChange={(val: 'success' | 'charity' | 'supporter') => setPartnerForm({ ...partnerForm, type: val })}
                     >
                       <SelectTrigger data-testid="select-partner-type">
@@ -3957,7 +4011,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2 md:col-span-2">
                     <Label>وصف الشريك *</Label>
-                    <Input 
+                    <Input
                       placeholder="وصف مختصر للشريك ونوع الشراكة"
                       value={partnerForm.description}
                       onChange={(e) => setPartnerForm({ ...partnerForm, description: e.target.value })}
@@ -3967,8 +4021,8 @@ export default function AdminDashboard() {
                   <div className="space-y-2">
                     <Label>صورة الشريك</Label>
                     <div className="flex gap-2">
-                      <Input 
-                        type="file" 
+                      <Input
+                        type="file"
                         accept="image/*"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
@@ -3997,7 +4051,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>الترتيب</Label>
-                    <Input 
+                    <Input
                       type="number"
                       placeholder="1"
                       value={partnerForm.order}
@@ -4006,7 +4060,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                 </div>
-                <Button 
+                <Button
                   className="mt-4 gap-2"
                   onClick={() => {
                     if (!partnerForm.name.trim() || !partnerForm.description.trim()) {
@@ -4085,16 +4139,16 @@ export default function AdminDashboard() {
                             <TableCell>{partner.order}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button 
-                                  variant="outline" 
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => setEditingPartner(partner)}
                                   data-testid={`button-edit-partner-${partner.id}`}
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button 
-                                  variant="destructive" 
+                                <Button
+                                  variant="destructive"
                                   size="sm"
                                   onClick={() => setDeleteConfirmId({ type: 'partner', id: partner.id })}
                                   data-testid={`button-delete-partner-${partner.id}`}
@@ -4127,7 +4181,7 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>الاسم *</Label>
-                    <Input 
+                    <Input
                       placeholder="مثال: أحمد محمد"
                       value={testimonialForm.name}
                       onChange={(e) => setTestimonialForm({ ...testimonialForm, name: e.target.value })}
@@ -4136,7 +4190,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>الصفة / الوظيفة</Label>
-                    <Input 
+                    <Input
                       placeholder="مثال: معتمر من الرياض"
                       value={testimonialForm.role}
                       onChange={(e) => setTestimonialForm({ ...testimonialForm, role: e.target.value })}
@@ -4145,7 +4199,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2 md:col-span-2">
                     <Label>نص الشهادة *</Label>
-                    <Input 
+                    <Input
                       placeholder="رأي العميل في الخدمة المقدمة"
                       value={testimonialForm.content}
                       onChange={(e) => setTestimonialForm({ ...testimonialForm, content: e.target.value })}
@@ -4154,8 +4208,8 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>التقييم (من 5)</Label>
-                    <Select 
-                      value={testimonialForm.rating} 
+                    <Select
+                      value={testimonialForm.rating}
                       onValueChange={(val) => setTestimonialForm({ ...testimonialForm, rating: val })}
                     >
                       <SelectTrigger data-testid="select-testimonial-rating">
@@ -4173,8 +4227,8 @@ export default function AdminDashboard() {
                   <div className="space-y-2">
                     <Label>صورة العميل</Label>
                     <div className="flex gap-2">
-                      <Input 
-                        type="file" 
+                      <Input
+                        type="file"
                         accept="image/*"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
@@ -4203,7 +4257,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label>الترتيب</Label>
-                    <Input 
+                    <Input
                       type="number"
                       placeholder="1"
                       value={testimonialForm.order}
@@ -4212,7 +4266,7 @@ export default function AdminDashboard() {
                     />
                   </div>
                 </div>
-                <Button 
+                <Button
                   className="mt-4 gap-2"
                   onClick={() => {
                     if (!testimonialForm.name.trim() || !testimonialForm.content.trim()) {
@@ -4289,9 +4343,9 @@ export default function AdminDashboard() {
                             <TableCell>
                               <div className="flex items-center gap-1">
                                 {[...Array(5)].map((_, i) => (
-                                  <Star 
-                                    key={i} 
-                                    className={`w-3 h-3 ${i < testimonial.rating ? "text-yellow-500 fill-yellow-500" : "text-gray-300"}`} 
+                                  <Star
+                                    key={i}
+                                    className={`w-3 h-3 ${i < testimonial.rating ? "text-yellow-500 fill-yellow-500" : "text-gray-300"}`}
                                   />
                                 ))}
                               </div>
@@ -4299,16 +4353,16 @@ export default function AdminDashboard() {
                             <TableCell>{testimonial.order}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button 
-                                  variant="outline" 
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   onClick={() => setEditingTestimonial(testimonial)}
                                   data-testid={`button-edit-testimonial-${testimonial.id}`}
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button 
-                                  variant="destructive" 
+                                <Button
+                                  variant="destructive"
                                   size="sm"
                                   onClick={() => setDeleteConfirmId({ type: 'testimonial', id: testimonial.id })}
                                   data-testid={`button-delete-testimonial-${testimonial.id}`}
@@ -4365,7 +4419,7 @@ export default function AdminDashboard() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الهاتف الأول *</Label>
-                        <Input 
+                        <Input
                           placeholder="مثال: 0507778888"
                           value={companyInfoForm.phone1}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, phone1: e.target.value }))}
@@ -4374,7 +4428,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الهاتف الثاني</Label>
-                        <Input 
+                        <Input
                           placeholder="اختياري"
                           value={companyInfoForm.phone2}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, phone2: e.target.value }))}
@@ -4383,7 +4437,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><MailIcon className="w-4 h-4" /> البريد الإلكتروني الأول *</Label>
-                        <Input 
+                        <Input
                           type="email"
                           placeholder="مثال: info@company.com"
                           value={companyInfoForm.email1}
@@ -4393,7 +4447,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><MailIcon className="w-4 h-4" /> البريد الإلكتروني الثاني</Label>
-                        <Input 
+                        <Input
                           type="email"
                           placeholder="اختياري"
                           value={companyInfoForm.email2}
@@ -4403,7 +4457,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><MapPin className="w-4 h-4" /> العنوان *</Label>
-                        <Input 
+                        <Input
                           placeholder="عنوان المكتب"
                           value={companyInfoForm.address}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, address: e.target.value }))}
@@ -4412,7 +4466,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><MapPin className="w-4 h-4" /> المدينة *</Label>
-                        <Input 
+                        <Input
                           placeholder="اسم المدينة"
                           value={companyInfoForm.city}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, city: e.target.value }))}
@@ -4421,7 +4475,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><Clock className="w-4 h-4" /> ساعات العمل (السبت - الخميس) *</Label>
-                        <Input 
+                        <Input
                           placeholder="مثال: 9:00 ص - 10:00 م"
                           value={companyInfoForm.workHoursWeekdays}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, workHoursWeekdays: e.target.value }))}
@@ -4430,7 +4484,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><Clock className="w-4 h-4" /> ساعات العمل (الجمعة)</Label>
-                        <Input 
+                        <Input
                           placeholder="مثال: 4:00 م - 10:00 م"
                           value={companyInfoForm.workHoursFriday}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, workHoursFriday: e.target.value }))}
@@ -4439,7 +4493,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><Link className="w-4 h-4" /> رابط خرائط جوجل</Label>
-                        <Input 
+                        <Input
                           type="url"
                           placeholder="رابط الموقع على خرائط جوجل"
                           value={companyInfoForm.mapUrl}
@@ -4449,7 +4503,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2"><Phone className="w-4 h-4" /> رقم الواتساب</Label>
-                        <Input 
+                        <Input
                           placeholder="مثال: 966507778888"
                           value={companyInfoForm.whatsapp}
                           onChange={(e) => setCompanyInfoForm(prev => ({ ...prev, whatsapp: e.target.value }))}
@@ -4459,7 +4513,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="space-y-2">
                       <Label className="flex items-center gap-2"><Building2 className="w-4 h-4" /> من نحن</Label>
-                      <textarea 
+                      <textarea
                         className="w-full min-h-[200px] p-3 border rounded-md resize-y bg-background text-foreground"
                         placeholder="اكتب نبذة عن الشركة وخدماتها..."
                         value={companyInfoForm.aboutUs}
@@ -4470,8 +4524,8 @@ export default function AdminDashboard() {
                     <div className="space-y-2">
                       <Label className="flex items-center gap-2"><Image className="w-4 h-4" /> صورة قسم "من نحن"</Label>
                       <div className="flex items-center gap-4">
-                        <Input 
-                          type="file" 
+                        <Input
+                          type="file"
                           accept="image/*"
                           onChange={handleAboutImageUpload}
                           disabled={uploadingAboutImage}
@@ -4488,8 +4542,8 @@ export default function AdminDashboard() {
                     <div className="space-y-2">
                       <Label className="flex items-center gap-2"><Image className="w-4 h-4" /> صورة قسم "لماذا نحن"</Label>
                       <div className="flex items-center gap-4">
-                        <Input 
-                          type="file" 
+                        <Input
+                          type="file"
                           accept="image/*"
                           onChange={handleWhyChooseUsImageUpload}
                           disabled={uploadingWhyChooseUsImage}
@@ -4503,7 +4557,7 @@ export default function AdminDashboard() {
                         </div>
                       )}
                     </div>
-                    <Button 
+                    <Button
                       type="submit"
                       disabled={updateCompanyInfoMutation.isPending || !companyInfo}
                       className="gap-2"
@@ -4539,7 +4593,7 @@ export default function AdminDashboard() {
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label>العنوان</Label>
-                <Input 
+                <Input
                   value={editingGallery.title}
                   onChange={(e) => setEditingGallery({ ...editingGallery, title: e.target.value })}
                   data-testid="input-edit-gallery-title"
@@ -4547,8 +4601,8 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>نوع الوسائط</Label>
-                <Select 
-                  value={editingGallery.type} 
+                <Select
+                  value={editingGallery.type}
                   onValueChange={(val) => setEditingGallery({ ...editingGallery, type: val })}
                 >
                   <SelectTrigger data-testid="select-edit-gallery-type">
@@ -4563,7 +4617,7 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>اسم الرحلة</Label>
-                  <Input 
+                  <Input
                     value={editingGallery.tripName || ""}
                     onChange={(e) => setEditingGallery({ ...editingGallery, tripName: e.target.value || null })}
                     data-testid="input-edit-gallery-trip-name"
@@ -4571,7 +4625,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>التاريخ</Label>
-                  <Input 
+                  <Input
                     type="date"
                     value={editingGallery.date || ""}
                     onChange={(e) => setEditingGallery({ ...editingGallery, date: e.target.value || null })}
@@ -4583,8 +4637,8 @@ export default function AdminDashboard() {
                 <div className="space-y-2">
                   <Label>الصورة</Label>
                   <div className="flex items-center gap-4">
-                    <Input 
-                      type="file" 
+                    <Input
+                      type="file"
                       accept="image/*"
                       onChange={(e) => handleGalleryImageUpload(e, true)}
                       disabled={uploadingEditGalleryImage}
@@ -4601,7 +4655,7 @@ export default function AdminDashboard() {
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label>رابط الفيديو</Label>
-                    <Input 
+                    <Input
                       type="url"
                       value={editingGallery.url}
                       onChange={(e) => setEditingGallery({ ...editingGallery, url: e.target.value })}
@@ -4611,8 +4665,8 @@ export default function AdminDashboard() {
                   <div className="space-y-2">
                     <Label>صورة مصغرة</Label>
                     <div className="flex items-center gap-4">
-                      <Input 
-                        type="file" 
+                      <Input
+                        type="file"
                         accept="image/*"
                         onChange={(e) => handleGalleryThumbnailUpload(e, true)}
                         disabled={uploadingEditGalleryThumbnail}
@@ -4633,7 +4687,7 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setEditingGallery(null)}>
               إلغاء
             </Button>
-            <Button 
+            <Button
               onClick={handleUpdateGallery}
               disabled={updateGalleryMutation.isPending}
               data-testid="button-save-gallery"
@@ -4663,7 +4717,7 @@ export default function AdminDashboard() {
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label>عنوان الخدمة *</Label>
-                <Input 
+                <Input
                   value={editingService.title}
                   onChange={(e) => setEditingService({ ...editingService, title: e.target.value })}
                   data-testid="input-edit-service-title"
@@ -4671,8 +4725,8 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الأيقونة *</Label>
-                <Select 
-                  value={editingService.icon} 
+                <Select
+                  value={editingService.icon}
                   onValueChange={(val) => setEditingService({ ...editingService, icon: val })}
                 >
                   <SelectTrigger data-testid="select-edit-service-icon">
@@ -4697,7 +4751,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>وصف الخدمة *</Label>
-                <Input 
+                <Input
                   value={editingService.description}
                   onChange={(e) => setEditingService({ ...editingService, description: e.target.value })}
                   data-testid="input-edit-service-description"
@@ -4705,7 +4759,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الترتيب</Label>
-                <Input 
+                <Input
                   type="number"
                   value={editingService.order}
                   onChange={(e) => setEditingService({ ...editingService, order: parseInt(e.target.value) || 1 })}
@@ -4718,7 +4772,7 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setEditingService(null)}>
               إلغاء
             </Button>
-            <Button 
+            <Button
               onClick={() => {
                 if (!editingService) return;
                 updateServiceMutation.mutate({
@@ -4759,7 +4813,7 @@ export default function AdminDashboard() {
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label>عنوان الميزة *</Label>
-                <Input 
+                <Input
                   value={editingWhyChooseUs.title}
                   onChange={(e) => setEditingWhyChooseUs({ ...editingWhyChooseUs, title: e.target.value })}
                   data-testid="input-edit-why-choose-title"
@@ -4767,8 +4821,8 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الأيقونة *</Label>
-                <Select 
-                  value={editingWhyChooseUs.icon} 
+                <Select
+                  value={editingWhyChooseUs.icon}
                   onValueChange={(val) => setEditingWhyChooseUs({ ...editingWhyChooseUs, icon: val })}
                 >
                   <SelectTrigger data-testid="select-edit-why-choose-icon">
@@ -4793,7 +4847,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>وصف الميزة *</Label>
-                <Input 
+                <Input
                   value={editingWhyChooseUs.description}
                   onChange={(e) => setEditingWhyChooseUs({ ...editingWhyChooseUs, description: e.target.value })}
                   data-testid="input-edit-why-choose-description"
@@ -4801,7 +4855,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الترتيب</Label>
-                <Input 
+                <Input
                   type="number"
                   value={editingWhyChooseUs.order}
                   onChange={(e) => setEditingWhyChooseUs({ ...editingWhyChooseUs, order: parseInt(e.target.value) || 1 })}
@@ -4814,7 +4868,7 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setEditingWhyChooseUs(null)}>
               إلغاء
             </Button>
-            <Button 
+            <Button
               onClick={() => {
                 if (!editingWhyChooseUs) return;
                 updateWhyChooseUsMutation.mutate({
@@ -4855,7 +4909,7 @@ export default function AdminDashboard() {
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label>اسم الشريك *</Label>
-                <Input 
+                <Input
                   value={editingPartner.name}
                   onChange={(e) => setEditingPartner({ ...editingPartner, name: e.target.value })}
                   data-testid="input-edit-partner-name"
@@ -4863,8 +4917,8 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>نوع الشريك *</Label>
-                <Select 
-                  value={editingPartner.type} 
+                <Select
+                  value={editingPartner.type}
                   onValueChange={(val: 'success' | 'charity' | 'supporter') => setEditingPartner({ ...editingPartner, type: val })}
                 >
                   <SelectTrigger data-testid="select-edit-partner-type">
@@ -4879,7 +4933,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>وصف الشريك *</Label>
-                <Input 
+                <Input
                   value={editingPartner.description}
                   onChange={(e) => setEditingPartner({ ...editingPartner, description: e.target.value })}
                   data-testid="input-edit-partner-description"
@@ -4891,8 +4945,8 @@ export default function AdminDashboard() {
                   {editingPartner.image && (
                     <img src={editingPartner.image} alt="الصورة الحالية" className="w-12 h-12 rounded-full object-cover" />
                   )}
-                  <Input 
-                    type="file" 
+                  <Input
+                    type="file"
                     accept="image/*"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
@@ -4916,7 +4970,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الترتيب</Label>
-                <Input 
+                <Input
                   type="number"
                   value={editingPartner.order}
                   onChange={(e) => setEditingPartner({ ...editingPartner, order: parseInt(e.target.value) || 1 })}
@@ -4929,7 +4983,7 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setEditingPartner(null)}>
               إلغاء
             </Button>
-            <Button 
+            <Button
               onClick={() => {
                 if (!editingPartner) return;
                 updatePartnerMutation.mutate({
@@ -4971,7 +5025,7 @@ export default function AdminDashboard() {
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label>الاسم *</Label>
-                <Input 
+                <Input
                   value={editingTestimonial.name}
                   onChange={(e) => setEditingTestimonial({ ...editingTestimonial, name: e.target.value })}
                   data-testid="input-edit-testimonial-name"
@@ -4979,7 +5033,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الصفة / الوظيفة</Label>
-                <Input 
+                <Input
                   value={editingTestimonial.role}
                   onChange={(e) => setEditingTestimonial({ ...editingTestimonial, role: e.target.value })}
                   data-testid="input-edit-testimonial-role"
@@ -4987,7 +5041,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>نص الشهادة *</Label>
-                <Input 
+                <Input
                   value={editingTestimonial.content}
                   onChange={(e) => setEditingTestimonial({ ...editingTestimonial, content: e.target.value })}
                   data-testid="input-edit-testimonial-content"
@@ -4995,8 +5049,8 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>التقييم</Label>
-                <Select 
-                  value={String(editingTestimonial.rating)} 
+                <Select
+                  value={String(editingTestimonial.rating)}
                   onValueChange={(val) => setEditingTestimonial({ ...editingTestimonial, rating: parseInt(val) })}
                 >
                   <SelectTrigger data-testid="select-edit-testimonial-rating">
@@ -5017,8 +5071,8 @@ export default function AdminDashboard() {
                   {editingTestimonial.image && (
                     <img src={editingTestimonial.image} alt="الصورة الحالية" className="w-12 h-12 rounded-full object-cover" />
                   )}
-                  <Input 
-                    type="file" 
+                  <Input
+                    type="file"
                     accept="image/*"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
@@ -5042,7 +5096,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الترتيب</Label>
-                <Input 
+                <Input
                   type="number"
                   value={editingTestimonial.order}
                   onChange={(e) => setEditingTestimonial({ ...editingTestimonial, order: parseInt(e.target.value) || 1 })}
@@ -5055,7 +5109,7 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setEditingTestimonial(null)}>
               إلغاء
             </Button>
-            <Button 
+            <Button
               onClick={() => {
                 if (!editingTestimonial) return;
                 updateTestimonialMutation.mutate({
@@ -5102,7 +5156,7 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>اسم المركبة</Label>
-                  <Input 
+                  <Input
                     value={editingFleet.name}
                     onChange={(e) => setEditingFleet({ ...editingFleet, name: e.target.value })}
                     data-testid="input-edit-fleet-name"
@@ -5110,8 +5164,8 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>نوع المركبة</Label>
-                  <Select 
-                    value={editingFleet.type} 
+                  <Select
+                    value={editingFleet.type}
                     onValueChange={(val: 'company' | 'private') => setEditingFleet({ ...editingFleet, type: val })}
                   >
                     <SelectTrigger data-testid="select-edit-fleet-type">
@@ -5126,7 +5180,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الوصف</Label>
-                <Input 
+                <Input
                   value={editingFleet.description}
                   onChange={(e) => setEditingFleet({ ...editingFleet, description: e.target.value })}
                   data-testid="input-edit-fleet-description"
@@ -5134,7 +5188,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>رابط فيديو يوتيوب (اختياري)</Label>
-                <Input 
+                <Input
                   type="url"
                   value={editingFleet.videoUrl || ""}
                   onChange={(e) => setEditingFleet({ ...editingFleet, videoUrl: e.target.value || null })}
@@ -5144,8 +5198,8 @@ export default function AdminDashboard() {
               <div className="space-y-2">
                 <Label>المميزات</Label>
                 <div className="flex gap-2">
-                  <Input 
-                    placeholder="أضف ميزة جديدة" 
+                  <Input
+                    placeholder="أضف ميزة جديدة"
                     value={editFleetNewFeature}
                     onChange={(e) => setEditFleetNewFeature(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleAddEditFleetFeature()}
@@ -5160,7 +5214,7 @@ export default function AdminDashboard() {
                     {editingFleet.features.map((feature, index) => (
                       <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
                         {feature}
-                        <button 
+                        <button
                           onClick={() => handleRemoveEditFleetFeature(index)}
                           className="hover:text-destructive"
                           data-testid={`button-remove-edit-fleet-feature-${index}`}
@@ -5175,8 +5229,8 @@ export default function AdminDashboard() {
               <div className="space-y-2">
                 <Label>صور المركبة</Label>
                 <div className="flex items-center gap-4">
-                  <Input 
-                    type="file" 
+                  <Input
+                    type="file"
                     accept="image/*"
                     onChange={(e) => handleFleetImageUpload(e, true)}
                     disabled={uploadingEditFleetImage}
@@ -5208,7 +5262,7 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setEditingFleet(null)}>
               إلغاء
             </Button>
-            <Button 
+            <Button
               onClick={handleUpdateFleet}
               disabled={updateFleetMutation.isPending}
               data-testid="button-save-fleet"
@@ -5240,7 +5294,7 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>اسم الفندق</Label>
-                  <Input 
+                  <Input
                     value={editingHotel.name}
                     onChange={(e) => setEditingHotel({ ...editingHotel, name: e.target.value })}
                     data-testid="input-edit-hotel-name"
@@ -5248,8 +5302,8 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>المدينة</Label>
-                  <Select 
-                    value={editingHotel.city} 
+                  <Select
+                    value={editingHotel.city}
                     onValueChange={(val) => setEditingHotel({ ...editingHotel, city: val })}
                   >
                     <SelectTrigger data-testid="select-edit-hotel-city">
@@ -5264,7 +5318,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>الوصف</Label>
-                <Input 
+                <Input
                   value={editingHotel.description}
                   onChange={(e) => setEditingHotel({ ...editingHotel, description: e.target.value })}
                   data-testid="input-edit-hotel-description"
@@ -5273,8 +5327,8 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>تصنيف النجوم</Label>
-                  <Select 
-                    value={editingHotel.stars.toString()} 
+                  <Select
+                    value={editingHotel.stars.toString()}
                     onValueChange={(val) => setEditingHotel({ ...editingHotel, stars: parseInt(val) })}
                   >
                     <SelectTrigger data-testid="select-edit-hotel-stars">
@@ -5291,7 +5345,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>المسافة إلى الحرم</Label>
-                  <Input 
+                  <Input
                     value={editingHotel.distanceToHaram}
                     onChange={(e) => setEditingHotel({ ...editingHotel, distanceToHaram: e.target.value })}
                     data-testid="input-edit-hotel-distance"
@@ -5300,7 +5354,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label>رابط الموقع على الخريطة (اختياري)</Label>
-                <Input 
+                <Input
                   type="url"
                   value={editingHotel.locationUrl || ""}
                   onChange={(e) => setEditingHotel({ ...editingHotel, locationUrl: e.target.value || null })}
@@ -5310,8 +5364,8 @@ export default function AdminDashboard() {
               <div className="space-y-2">
                 <Label>المميزات</Label>
                 <div className="flex gap-2">
-                  <Input 
-                    placeholder="أضف ميزة جديدة" 
+                  <Input
+                    placeholder="أضف ميزة جديدة"
                     value={editHotelNewFeature}
                     onChange={(e) => setEditHotelNewFeature(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleAddEditHotelFeature()}
@@ -5326,7 +5380,7 @@ export default function AdminDashboard() {
                     {editingHotel.features.map((feature, index) => (
                       <Badge key={index} variant="secondary" className="gap-1 px-3 py-1">
                         {feature}
-                        <button 
+                        <button
                           onClick={() => handleRemoveEditHotelFeature(index)}
                           className="hover:text-destructive"
                           data-testid={`button-remove-edit-hotel-feature-${index}`}
@@ -5341,8 +5395,8 @@ export default function AdminDashboard() {
               <div className="space-y-2">
                 <Label>صور الفندق</Label>
                 <div className="flex items-center gap-4">
-                  <Input 
-                    type="file" 
+                  <Input
+                    type="file"
                     accept="image/*"
                     onChange={(e) => handleHotelImageUpload(e, true)}
                     disabled={uploadingEditHotelImage}
@@ -5374,7 +5428,7 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setEditingHotel(null)}>
               إلغاء
             </Button>
-            <Button 
+            <Button
               onClick={handleUpdateHotel}
               disabled={updateHotelMutation.isPending}
               data-testid="button-save-hotel"
@@ -5400,8 +5454,8 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setDeletingCityId(null)}>
               إلغاء
             </Button>
-            <Button 
-              variant="destructive" 
+            <Button
+              variant="destructive"
               onClick={() => deletingCityId && deleteDepartureCityMutation.mutate(deletingCityId)}
               disabled={deleteDepartureCityMutation.isPending}
               data-testid="button-confirm-delete-city"
@@ -5427,8 +5481,8 @@ export default function AdminDashboard() {
             <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>
               إلغاء
             </Button>
-            <Button 
-              variant="destructive" 
+            <Button
+              variant="destructive"
               onClick={handleDelete}
               disabled={deleteTripMutation.isPending || deleteBookingMutation.isPending || deleteContactMutation.isPending || deleteFleetMutation.isPending || deleteHotelMutation.isPending || deletePartnerMutation.isPending}
               data-testid="button-confirm-delete"
@@ -5461,12 +5515,12 @@ export default function AdminDashboard() {
               <p className="text-sm text-muted-foreground">
                 رحلة: <strong>{managingFeaturesTrip.title}</strong>
               </p>
-              
+
               <div className="space-y-3 border rounded-lg p-4">
                 <Label className="text-base font-semibold">إضافة ميزة جديدة</Label>
                 <div className="space-y-2">
                   <Label>اسم الميزة</Label>
-                  <Input 
+                  <Input
                     placeholder="مثال: إفطار مجاني، واي فاي، نقل VIP"
                     value={featureName}
                     onChange={(e) => setFeatureName(e.target.value)}
@@ -5476,8 +5530,8 @@ export default function AdminDashboard() {
                 <div className="space-y-2">
                   <Label>أيقونة الميزة (اختياري)</Label>
                   <div className="flex items-center gap-4">
-                    <Input 
-                      type="file" 
+                    <Input
+                      type="file"
                       accept="image/*"
                       onChange={handleFeatureIconUpload}
                       disabled={uploadingFeatureIcon}
@@ -5490,7 +5544,7 @@ export default function AdminDashboard() {
                     )}
                   </div>
                 </div>
-                <Button 
+                <Button
                   onClick={handleAddFeature}
                   disabled={createFeatureMutation.isPending || !featureName.trim()}
                   className="w-full gap-2"
@@ -5518,8 +5572,8 @@ export default function AdminDashboard() {
                 ) : (
                   <div className="space-y-2">
                     {tripFeatures.map((feature: TripFeature) => (
-                      <div 
-                        key={feature.id} 
+                      <div
+                        key={feature.id}
                         className="flex items-center justify-between border rounded-lg p-3"
                         data-testid={`feature-item-${feature.id}`}
                       >
@@ -5578,12 +5632,12 @@ export default function AdminDashboard() {
               <p className="text-sm text-muted-foreground">
                 رحلة: <strong>{managingCitiesTrip.title}</strong>
               </p>
-              
+
               <div className="space-y-3 border rounded-lg p-4">
                 <Label className="text-base font-semibold">إضافة مدينة جديدة</Label>
                 <div className="space-y-2">
                   <Label>اسم المدينة</Label>
-                  <Input 
+                  <Input
                     placeholder="مثال: أبها، خميس مشيط، جازان"
                     value={newCityName}
                     onChange={(e) => setNewCityName(e.target.value)}
@@ -5592,7 +5646,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>رابط موقع التجمع (اختياري)</Label>
-                  <Input 
+                  <Input
                     type="url"
                     placeholder="https://maps.google.com/..."
                     value={newCityGatheringUrl}
@@ -5602,7 +5656,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="space-y-2">
                   <Label>السعر (ر.س)</Label>
-                  <Input 
+                  <Input
                     type="number"
                     placeholder="0.00"
                     value={newCityPrice}
@@ -5610,7 +5664,7 @@ export default function AdminDashboard() {
                     data-testid="input-city-price"
                   />
                 </div>
-                <Button 
+                <Button
                   onClick={handleAddCityOption}
                   disabled={createCityOptionMutation.isPending || !newCityName.trim() || !newCityPrice.trim()}
                   className="w-full gap-2"
@@ -5638,8 +5692,8 @@ export default function AdminDashboard() {
                 ) : (
                   <div className="space-y-2">
                     {tripCityOptions.map((city: TripCityOption) => (
-                      <div 
-                        key={city.id} 
+                      <div
+                        key={city.id}
                         className="flex items-center justify-between border rounded-lg p-3"
                         data-testid={`city-item-${city.id}`}
                       >
@@ -5654,9 +5708,9 @@ export default function AdminDashboard() {
                         </div>
                         <div className="flex items-center gap-2">
                           {city.gatheringLocationUrl && (
-                            <a 
-                              href={city.gatheringLocationUrl} 
-                              target="_blank" 
+                            <a
+                              href={city.gatheringLocationUrl}
+                              target="_blank"
                               rel="noopener noreferrer"
                               className="text-primary hover:text-primary/80"
                             >
